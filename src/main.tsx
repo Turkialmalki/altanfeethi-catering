@@ -1,0 +1,101 @@
+import { StrictMode, lazy, Suspense, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Toaster } from 'sonner'
+import './index.css'
+import { I18nProvider, useI18n } from './lib/i18n'
+import { AuthProvider, homeFor, useAuth, type Role } from './lib/auth'
+import Login from './pages/Login'
+import AdminLayout from './layouts/AdminLayout'
+
+const Dashboard = lazy(() => import('./pages/admin/Dashboard'))
+const Orders = lazy(() => import('./pages/admin/Orders'))
+const MenuPage = lazy(() => import('./pages/admin/Menu'))
+const Packages = lazy(() => import('./pages/admin/Packages'))
+const Events = lazy(() => import('./pages/admin/Events'))
+const EventDetail = lazy(() => import('./pages/admin/EventDetail'))
+const Invoices = lazy(() => import('./pages/admin/Invoices'))
+const Clients = lazy(() => import('./pages/admin/Clients'))
+const Inventory = lazy(() => import('./pages/admin/Inventory'))
+const Purchasing = lazy(() => import('./pages/admin/Purchasing'))
+const Team = lazy(() => import('./pages/admin/Team'))
+const Settings = lazy(() => import('./pages/admin/Settings'))
+const Kds = lazy(() => import('./pages/Kds'))
+const WaiterApp = lazy(() => import('./pages/app/Waiter'))
+const CustomerApp = lazy(() => import('./pages/app/Customer'))
+const StaffApp = lazy(() => import('./pages/app/Staff'))
+const InvoicePrint = lazy(() => import('./pages/print/InvoicePrint'))
+const BeoPrint = lazy(() => import('./pages/print/BeoPrint'))
+
+function Splash() {
+  return (
+    <div className="hero-dark grid h-full place-items-center">
+      <img src="/brand/emblem.svg" className="h-14 animate-pulse" alt="" />
+    </div>
+  )
+}
+
+function Guard({ roles, children }: { roles?: Role[]; children: ReactNode }) {
+  const { session, profile, loading } = useAuth()
+  if (loading || (session && !profile)) return <Splash />
+  if (!session || !profile) return <Navigate to="/login" replace />
+  if (roles && !roles.includes(profile.role)) return <Navigate to={homeFor(profile.role)} replace />
+  return <Suspense fallback={<Splash />}>{children}</Suspense>
+}
+
+function Home() {
+  const { session, profile, loading } = useAuth()
+  if (loading || (session && !profile)) return <Splash />
+  return <Navigate to={homeFor(profile?.role)} replace />
+}
+
+const MGR: Role[] = ['admin', 'manager']
+const STOCK: Role[] = ['admin', 'manager', 'storekeeper']
+
+function App() {
+  const { dir } = useI18n()
+  return (
+    <>
+      <Toaster position="top-center" richColors dir={dir} toastOptions={{ style: { fontFamily: 'Readex Pro' } }} />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/admin" element={<Guard roles={[...MGR, 'storekeeper', 'chef']}><AdminLayout /></Guard>}>
+          <Route index element={<Guard roles={MGR}><Dashboard /></Guard>} />
+          <Route path="orders" element={<Guard roles={MGR}><Orders /></Guard>} />
+          <Route path="menu" element={<Guard roles={[...MGR, 'chef']}><MenuPage /></Guard>} />
+          <Route path="packages" element={<Guard roles={MGR}><Packages /></Guard>} />
+          <Route path="events" element={<Guard roles={MGR}><Events /></Guard>} />
+          <Route path="events/:id" element={<Guard roles={MGR}><EventDetail /></Guard>} />
+          <Route path="invoices" element={<Guard roles={MGR}><Invoices /></Guard>} />
+          <Route path="clients" element={<Guard roles={MGR}><Clients /></Guard>} />
+          <Route path="inventory" element={<Guard roles={[...STOCK, 'chef']}><Inventory /></Guard>} />
+          <Route path="purchasing" element={<Guard roles={STOCK}><Purchasing /></Guard>} />
+          <Route path="team" element={<Guard roles={MGR}><Team /></Guard>} />
+          <Route path="settings" element={<Guard roles={MGR}><Settings /></Guard>} />
+        </Route>
+        <Route path="/kds" element={<Guard roles={[...MGR, 'chef']}><Kds /></Guard>} />
+        <Route path="/app/waiter" element={<Guard roles={[...MGR, 'waiter']}><WaiterApp /></Guard>} />
+        <Route path="/app/customer/*" element={<Guard roles={[...MGR, 'customer']}><CustomerApp /></Guard>} />
+        <Route path="/app/staff" element={<Guard roles={['admin', 'manager', 'staff', 'waiter', 'chef', 'storekeeper']}><StaffApp /></Guard>} />
+        <Route path="/print/invoice/:id" element={<Guard><InvoicePrint /></Guard>} />
+        <Route path="/print/beo/:id" element={<Guard roles={[...MGR, 'chef']}><BeoPrint /></Guard>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
+  )
+}
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <I18nProvider>
+      <AuthProvider>
+        <BrowserRouter><App /></BrowserRouter>
+      </AuthProvider>
+    </I18nProvider>
+  </StrictMode>,
+)

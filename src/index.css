@@ -1,0 +1,113 @@
+@import "tailwindcss";
+@import "@fontsource/readex-pro/arabic-300.css";
+@import "@fontsource/readex-pro/arabic-400.css";
+@import "@fontsource/readex-pro/arabic-500.css";
+@import "@fontsource/readex-pro/arabic-600.css";
+@import "@fontsource/readex-pro/arabic-700.css";
+@import "@fontsource/readex-pro/latin-300.css";
+@import "@fontsource/readex-pro/latin-400.css";
+@import "@fontsource/readex-pro/latin-500.css";
+@import "@fontsource/readex-pro/latin-600.css";
+@import "@fontsource/readex-pro/latin-700.css";
+
+/* =========================================================
+   Altanfeethi Design Tokens
+   Extracted from altanfeethi.com.sa:
+   charcoal #1D262D / #293138 / #1C252C, copper #CE7A5B / #A25436,
+   blush #F5EAE7, logo gradient #813A1F → #955536 → #C48063.
+   Brand typeface URW Geometric Arabic → substituted with Readex Pro.
+   ========================================================= */
+@theme {
+  --font-sans: "Readex Pro", "URWGeometricArabic-Regular", system-ui, sans-serif;
+
+  --color-ink-950: #12181d;
+  --color-ink-900: #1c252c;
+  --color-ink-850: #1d262d;
+  --color-ink-800: #293138;
+  --color-ink-700: #364049;
+  --color-ink-600: #4b5660;
+  --color-ink-500: #6b7680;
+  --color-ink-400: #949ca3;
+  --color-ink-300: #c1c6ca;
+  --color-ink-200: #e1e3e5;
+  --color-ink-100: #eff0f1;
+
+  --color-copper-900: #6a2e18;
+  --color-copper-800: #813a1f;
+  --color-copper-700: #a25436;
+  --color-copper-600: #b8663f;
+  --color-copper-500: #ce7a5b;
+  --color-copper-400: #d99478;
+  --color-copper-300: #e5b29d;
+  --color-copper-200: #efd0c3;
+
+  --color-blush-50: #fbf7f5;
+  --color-blush-100: #f5eae7;
+  --color-blush-200: #ead6ce;
+  --color-sand-400: #d2aea0;
+
+  --color-success-600: #2f7d5b;
+  --color-success-100: #e1f1e9;
+  --color-warning-600: #b7791f;
+  --color-warning-100: #fbefd9;
+  --color-danger-600: #c2412d;
+  --color-danger-100: #fbe4df;
+  --color-info-600: #2f6690;
+  --color-info-100: #e0ecf5;
+
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
+
+  --shadow-card: 0 1px 2px rgb(28 37 44 / 0.04), 0 4px 16px rgb(28 37 44 / 0.06);
+  --shadow-pop: 0 12px 40px rgb(28 37 44 / 0.18);
+  --shadow-glow: 0 8px 24px rgb(206 122 91 / 0.35);
+
+  --animate-fade-up: fade-up 0.35s cubic-bezier(.2,.8,.2,1) both;
+  --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+}
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgb(206 122 91 / .55); } 100% { box-shadow: 0 0 0 14px rgb(206 122 91 / 0); } }
+@keyframes shimmer { from { background-position: -400px 0; } to { background-position: 400px 0; } }
+
+:root { color-scheme: light; }
+html, body, #root { height: 100%; }
+body {
+  font-family: var(--font-sans);
+  background: var(--color-blush-50);
+  color: var(--color-ink-900);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+.num { font-variant-numeric: tabular-nums; }
+
+@utility brand-gradient {
+  background: linear-gradient(120deg, #813a1f 0%, #955536 28%, #c48063 50%, #ac6c4c 65%, #955536 82%, #813a1f 100%);
+}
+.brand-text {
+  background: linear-gradient(120deg, #a25436, #ce7a5b 45%, #e5b29d 60%, #ce7a5b 75%, #a25436);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-dark {
+  background:
+    radial-gradient(1200px 400px at 85% -10%, rgb(206 122 91 / .28), transparent 60%),
+    radial-gradient(800px 300px at 0% 110%, rgb(129 58 31 / .35), transparent 60%),
+    linear-gradient(180deg, #1d262d, #12181d);
+}
+.glass { background: rgb(255 255 255 / .08); backdrop-filter: blur(14px); border: 1px solid rgb(255 255 255 / .14); }
+.skeleton {
+  background: linear-gradient(90deg, #eee6e2 0px, #f8f2ef 120px, #eee6e2 240px);
+  background-size: 800px 100%; animation: var(--animate-shimmer); border-radius: 10px;
+}
+.scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgb(28 37 44 / .18); border-radius: 9px; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+[dir="rtl"] .flip-rtl { transform: scaleX(-1); }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  @page { margin: 12mm; }
+}
