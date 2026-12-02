@@ -7,7 +7,7 @@ import { useAuth } from '../../lib/auth'
 import { useQuery, useRealtime, haptic } from '../../lib/hooks'
 import { money, fmtDateTime, fmtDate, uid, toLocalInput } from '../../lib/format'
 import { MobileShell } from '../../layouts/MobileShell'
-import { MenuPicker, QtyStepper, lineTotal, useMenu, type CartLine } from '../../components/MenuPicker'
+import { MenuPicker, QtyStepper, lineTotal, mergeLine, useMenu, type CartLine } from '../../components/MenuPicker'
 import { DishTile } from '../../components/common'
 import { Badge, Button, Empty, Field, Input, Modal, Select, Textarea, statusTone, cx } from '../../components/ui'
 
@@ -26,7 +26,7 @@ export default function CustomerApp() {
   const pkgs = useQuery<any[]>(() => supabase.from('packages').select('*').eq('active', true).order('price_per_person'))
   const total = cart.reduce((s, l) => s + lineTotal(l), 0)
   const count = cart.reduce((s, l) => s + l.qty, 0)
-  const add = (l: Omit<CartLine, 'key'>) => { setCart((c) => [...c, { ...l, key: uid() }]); haptic(); toast.success(`+ ${pick(l.item, 'name')}`, { duration: 900 }) }
+  const add = (l: Omit<CartLine, 'key'>) => { setCart((c) => mergeLine(c, l)); haptic(); toast.success(`+ ${pick(l.item, 'name')}`, { duration: 900 }) }
 
   const checkout = async () => {
     setBusy(true)

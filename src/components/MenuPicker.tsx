@@ -12,6 +12,14 @@ export type MenuItem = { id: string; category_id: string; name_ar: string; name_
 export type Cat = { id: string; name_ar: string; name_en: string; icon: string; sort: number }
 export type CartLine = { key: string; item: MenuItem; qty: number; mods: Mod[]; notes: string }
 
+/** Add a line to the cart, merging with an identical line (same item, modifiers and notes). */
+export const mergeLine = (cart: CartLine[], l: Omit<CartLine, 'key'>): CartLine[] => {
+  const sig = (x: Omit<CartLine, 'key'>) => `${x.item.id}|${x.mods.map((m) => m.id).sort().join(',')}|${x.notes || ''}`
+  const i = cart.findIndex((x) => sig(x) === sig(l))
+  if (i >= 0) return cart.map((x, j) => (j === i ? { ...x, qty: x.qty + l.qty } : x))
+  return [...cart, { ...l, key: `${Date.now()}-${Math.random()}` }]
+}
+
 export const lineTotal = (l: CartLine) => (Number(l.item.price) + l.mods.reduce((s, m) => s + Number(m.price_delta), 0)) * l.qty
 
 export function useMenu() {

@@ -8,7 +8,7 @@ import { useQuery, useRealtime, useOnline, haptic, useNow } from '../../lib/hook
 import { money, minsSince, uid } from '../../lib/format'
 import { queue, type QueuedOrder } from '../../lib/offlineQueue'
 import { MobileShell } from '../../layouts/MobileShell'
-import { MenuPicker, QtyStepper, lineTotal, type CartLine } from '../../components/MenuPicker'
+import { MenuPicker, QtyStepper, lineTotal, mergeLine, type CartLine } from '../../components/MenuPicker'
 import { Badge, Button, Empty, Field, Input, Modal, Select, statusTone, cx } from '../../components/ui'
 
 type Tab = 'new' | 'cart' | 'orders'
@@ -84,7 +84,7 @@ export default function WaiterApp() {
       )}>
       {tab === 'new' && (
         <>
-          <MenuPicker onAdd={(l) => { setCart((c) => [...c, { ...l, key: uid() }]); toast.success(`+ ${lang === 'ar' ? l.item.name_ar : l.item.name_en}`, { duration: 900 }) }} />
+          <MenuPicker onAdd={(l) => { setCart((c) => mergeLine(c, l)); toast.success(`+ ${lang === 'ar' ? l.item.name_ar : l.item.name_en}`, { duration: 900 }) }} />
           {count > 0 && (
             <div className="fixed inset-x-0 bottom-24 z-20 mx-auto max-w-md px-4">
               <button onClick={() => setTab('cart')} className="flex h-14 w-full items-center justify-between rounded-2xl bg-ink-900 px-5 text-white shadow-[var(--shadow-pop)] animate-[var(--animate-fade-up)]">
