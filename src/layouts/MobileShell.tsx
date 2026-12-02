@@ -20,7 +20,7 @@ export function MobileShell<T extends string>({ title, subtitle, tabs, tab, onTa
   const online = useOnline()
   return (
     <div className="min-h-full bg-ink-900 sm:py-6">
-      <div className="relative mx-auto flex min-h-screen max-w-md flex-col bg-blush-50 sm:min-h-[calc(100vh-3rem)] sm:overflow-hidden sm:rounded-[2.2rem] sm:shadow-[var(--shadow-pop)] sm:ring-8 sm:ring-ink-800">
+      <div className="relative mx-auto flex min-h-screen max-w-md flex-col bg-blush-50 sm:h-[calc(100vh-3rem)] sm:min-h-0 sm:overflow-hidden sm:rounded-[2.2rem] sm:shadow-[var(--shadow-pop)] sm:ring-8 sm:ring-ink-800">
         <header className="hero-dark relative overflow-hidden px-5 pb-6 pt-[max(env(safe-area-inset-top),1rem)] text-white">
           <div className="absolute inset-x-0 top-0 h-1" style={{ background: portal.accent }} />
           <div className="flex items-center gap-2">
@@ -39,7 +39,7 @@ export function MobileShell<T extends string>({ title, subtitle, tabs, tab, onTa
           <div className="pointer-events-none absolute -end-16 -top-16 size-48 rounded-full border border-copper-500/25" />
         </header>
         {!online && <div className="flex items-center gap-2 bg-warning-600 px-4 py-2 text-xs font-medium text-white"><WifiOff className="size-4" />{t('offline')}</div>}
-        <main className="flex-1 overflow-y-auto pb-28">{children}</main>
+        <main className="flex-1 overflow-y-auto pb-28 sm:min-h-0">{children}</main>
         <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-ink-100 bg-white/95 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur sm:absolute sm:rounded-b-[2.2rem]">
           <div className="flex justify-around">
             {tabs.map((x) => (
