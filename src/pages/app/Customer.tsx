@@ -40,7 +40,7 @@ export default function CustomerApp() {
   }
 
   return (
-    <MobileShell title={`${t('greeting')}، ${profile?.full_name.split(' ')[0]}`} subtitle={t('app_tag')} tab={tab} onTab={setTab}
+    <MobileShell title={`${t('greeting')}، ${profile?.full_name.split(' ')[0]}`} tab={tab} onTab={setTab}
       tabs={[
         { key: 'home', label: t('home'), icon: Home },
         { key: 'menu', label: t('menu'), icon: UtensilsCrossed },

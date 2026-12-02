@@ -59,7 +59,8 @@ export default function Kds() {
 
   return (
     <div className="flex h-full min-h-screen flex-col bg-ink-950 text-white">
-      <header className="flex flex-wrap items-center gap-3 border-b border-white/10 bg-ink-900 px-4 py-3">
+      <header className="relative flex flex-wrap items-center gap-3 border-b border-white/10 bg-ink-900 px-4 py-3">
+        <div className="absolute inset-x-0 top-0 h-1 bg-[#3E9A72]" />
         <Emblem className="h-8" />
         <div className="me-4">
           <div className="text-lg font-semibold leading-tight">{t('kds_title')}</div>

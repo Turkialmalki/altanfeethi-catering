@@ -6,6 +6,7 @@ import { useAuth, isManager } from '../lib/auth'
 import { useOnline } from '../lib/hooks'
 import { Emblem, LangToggle, NotificationsBell } from '../components/common'
 import { cx } from '../components/ui'
+import { portalForRole } from '../lib/portals'
 
 export type Tab<T extends string> = { key: T; label: string; icon: any; badge?: number }
 
@@ -13,18 +14,20 @@ export type Tab<T extends string> = { key: T; label: string; icon: any; badge?: 
 export function MobileShell<T extends string>({ title, subtitle, tabs, tab, onTab, children, headerExtra }: {
   title: ReactNode; subtitle?: ReactNode; tabs: Tab<T>[]; tab: T; onTab: (t: T) => void; children: ReactNode; headerExtra?: ReactNode
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { profile, signOut } = useAuth()
+  const portal = portalForRole(profile?.role)
   const online = useOnline()
   return (
     <div className="min-h-full bg-ink-900 sm:py-6">
       <div className="relative mx-auto flex min-h-screen max-w-md flex-col bg-blush-50 sm:min-h-[calc(100vh-3rem)] sm:overflow-hidden sm:rounded-[2.2rem] sm:shadow-[var(--shadow-pop)] sm:ring-8 sm:ring-ink-800">
         <header className="hero-dark relative overflow-hidden px-5 pb-6 pt-[max(env(safe-area-inset-top),1rem)] text-white">
+          <div className="absolute inset-x-0 top-0 h-1" style={{ background: portal.accent }} />
           <div className="flex items-center gap-2">
             <Emblem className="h-7" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-base font-semibold">{title}</div>
-              {subtitle && <div className="truncate text-xs text-white/55">{subtitle}</div>}
+              <div className="flex items-center gap-1.5 truncate text-xs text-white/55"><span className="size-1.5 shrink-0 rounded-full" style={{ background: portal.accent }} />{portal.name[lang === 'ar' ? 0 : 1]}{subtitle && <> · {subtitle}</>}</div>
             </div>
             <LangToggle dark />
             <NotificationsBell dark />

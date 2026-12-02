@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { portalForRole } from './portals'
 
 export type Role = 'admin' | 'manager' | 'chef' | 'waiter' | 'staff' | 'storekeeper' | 'customer'
 export type Profile = { id: string; full_name: string; role: Role; phone: string | null; job_title: string | null; locale: string }
@@ -32,7 +33,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthCtx.Provider value={{
       session, profile, loading,
-      signOut: async () => { await supabase.auth.signOut(); setProfile(null) },
+      signOut: async () => {
+        const key = portalForRole(profile?.role).key
+        await supabase.auth.signOut(); setProfile(null)
+        window.location.assign(`/login/${key}`)
+      },
       refresh: () => loadProfile(session),
     }}>{children}</AuthCtx.Provider>
   )
@@ -41,6 +46,6 @@ export const useAuth = () => useContext(AuthCtx)
 
 export const homeFor = (r?: Role | null) =>
   r === 'admin' || r === 'manager' ? '/admin' : r === 'chef' ? '/kds' : r === 'waiter' ? '/app/waiter'
-  : r === 'staff' ? '/app/staff' : r === 'storekeeper' ? '/admin/inventory' : r === 'customer' ? '/app/customer' : '/login'
+  : r === 'staff' ? '/app/staff' : r === 'storekeeper' ? '/admin/stock-live' : r === 'customer' ? '/app/customer' : '/'
 
 export const isManager = (r?: Role | null) => r === 'admin' || r === 'manager'

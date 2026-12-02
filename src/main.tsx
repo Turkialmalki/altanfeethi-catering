@@ -5,7 +5,7 @@ import { Toaster } from 'sonner'
 import './index.css'
 import { I18nProvider, useI18n } from './lib/i18n'
 import { AuthProvider, homeFor, useAuth, type Role } from './lib/auth'
-import Login from './pages/Login'
+import Login, { PortalChooser } from './pages/Login'
 import AdminLayout from './layouts/AdminLayout'
 
 const Dashboard = lazy(() => import('./pages/admin/Dashboard'))
@@ -18,6 +18,7 @@ const Invoices = lazy(() => import('./pages/admin/Invoices'))
 const Clients = lazy(() => import('./pages/admin/Clients'))
 const Inventory = lazy(() => import('./pages/admin/Inventory'))
 const Purchasing = lazy(() => import('./pages/admin/Purchasing'))
+const LiveStock = lazy(() => import('./pages/admin/LiveStock'))
 const Team = lazy(() => import('./pages/admin/Team'))
 const Settings = lazy(() => import('./pages/admin/Settings'))
 const Kds = lazy(() => import('./pages/Kds'))
@@ -38,7 +39,7 @@ function Splash() {
 function Guard({ roles, children }: { roles?: Role[]; children: ReactNode }) {
   const { session, profile, loading } = useAuth()
   if (loading || (session && !profile)) return <Splash />
-  if (!session || !profile) return <Navigate to="/login" replace />
+  if (!session || !profile) return <Navigate to="/" replace />
   if (roles && !roles.includes(profile.role)) return <Navigate to={homeFor(profile.role)} replace />
   return <Suspense fallback={<Splash />}>{children}</Suspense>
 }
@@ -46,7 +47,8 @@ function Guard({ roles, children }: { roles?: Role[]; children: ReactNode }) {
 function Home() {
   const { session, profile, loading } = useAuth()
   if (loading || (session && !profile)) return <Splash />
-  return <Navigate to={homeFor(profile?.role)} replace />
+  if (!session || !profile) return <PortalChooser />
+  return <Navigate to={homeFor(profile.role)} replace />
 }
 
 const MGR: Role[] = ['admin', 'manager']
@@ -59,7 +61,8 @@ function App() {
       <Toaster position="top-center" richColors dir={dir} toastOptions={{ style: { fontFamily: 'Readex Pro' } }} />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={<Navigate to="/" replace />} />
+        <Route path="/login/:portal" element={<Login />} />
         <Route path="/admin" element={<Guard roles={[...MGR, 'storekeeper', 'chef']}><AdminLayout /></Guard>}>
           <Route index element={<Guard roles={MGR}><Dashboard /></Guard>} />
           <Route path="orders" element={<Guard roles={MGR}><Orders /></Guard>} />
@@ -71,6 +74,7 @@ function App() {
           <Route path="clients" element={<Guard roles={MGR}><Clients /></Guard>} />
           <Route path="inventory" element={<Guard roles={[...STOCK, 'chef']}><Inventory /></Guard>} />
           <Route path="purchasing" element={<Guard roles={STOCK}><Purchasing /></Guard>} />
+          <Route path="stock-live" element={<Guard roles={[...STOCK, 'chef']}><LiveStock /></Guard>} />
           <Route path="team" element={<Guard roles={MGR}><Team /></Guard>} />
           <Route path="settings" element={<Guard roles={MGR}><Settings /></Guard>} />
         </Route>

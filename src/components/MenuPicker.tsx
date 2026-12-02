@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Plus, Minus, Search, Check } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useI18n } from '../lib/i18n'
-import { useQuery, haptic } from '../lib/hooks'
+import { useQuery, useRealtime, haptic } from '../lib/hooks'
 import { money } from '../lib/format'
 import { Button, Modal, Textarea, cx, Skeleton } from './ui'
 import { CatIcon, DishTile } from './common'
@@ -17,13 +17,22 @@ export const lineTotal = (l: CartLine) => (Number(l.item.price) + l.mods.reduce(
 export function useMenu() {
   const cats = useQuery<Cat[]>(() => supabase.from('menu_categories').select('*').order('sort'))
   const items = useQuery<MenuItem[]>(() => supabase.from('menu_items').select('*, modifiers(*)').order('name_ar'))
-  return { cats: cats.data || [], items: items.data || [], loading: cats.loading || items.loading }
+  const avail = useQuery<{ menu_item_id: string; portions_left: number }[]>(() => supabase.rpc('menu_availability'))
+  useRealtime(['inventory_items'], () => avail.refetch(), 'avail')
+  const left = (id: string) => avail.data?.find((a) => a.menu_item_id === id)?.portions_left
+  return { cats: cats.data || [], items: items.data || [], loading: cats.loading || items.loading, left }
 }
 
 /** Compact item picker used by waiter + customer apps. */
 export function MenuPicker({ onAdd, variant = 'list' }: { onAdd: (l: Omit<CartLine, 'key'>) => void; variant?: 'list' | 'grid' }) {
   const { t, pick, lang } = useI18n()
-  const { cats, items, loading } = useMenu()
+  const { cats, items, loading, left } = useMenu()
+  const soldOut = (i: MenuItem) => !i.available || left(i.id) === 0
+  const StockTag = ({ i }: { i: MenuItem }) => {
+    const n = left(i.id)
+    if (n === undefined || n > 100) return null
+    return <span className={cx('rounded-full px-2 py-0.5 text-[10px] font-medium num', n === 0 ? 'bg-danger-100 text-danger-600' : n <= 10 ? 'bg-warning-100 text-warning-600' : 'bg-success-100 text-success-600')}>{n === 0 ? t('sold_out') : `${t('left')} ${n}`}</span>
+  }
   const [cat, setCat] = useState<string>('all')
   const [q, setQ] = useState('')
   const [sel, setSel] = useState<MenuItem | null>(null)
@@ -49,20 +58,20 @@ export function MenuPicker({ onAdd, variant = 'list' }: { onAdd: (l: Omit<CartLi
       {loading ? <div className="space-y-3 p-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-20" />)}</div> : (
         <div className={cx('px-4', variant === 'grid' ? 'grid grid-cols-2 gap-3' : 'space-y-2.5')}>
           {list.map((i) => variant === 'grid' ? (
-            <button key={i.id} disabled={!i.available} onClick={() => { haptic(); setSel(i) }}
+            <button key={i.id} disabled={soldOut(i)} onClick={() => { haptic(); setSel(i) }}
               className="overflow-hidden rounded-2xl border border-ink-100 bg-white text-start shadow-[var(--shadow-card)] transition active:scale-[.98] disabled:opacity-40">
               <DishTile item={i} icon={catOf(i.category_id)?.icon} className="h-24 w-full" />
               <div className="p-3">
-                <div className="line-clamp-1 text-sm font-medium">{pick(i, 'name')}</div>
+                <div className="flex items-center justify-between gap-1"><div className="line-clamp-1 text-sm font-medium">{pick(i, 'name')}</div><StockTag i={i} /></div>
                 <div className="mt-1 flex items-center justify-between"><span className="text-sm font-semibold text-copper-700 num">{money(i.price, lang)}</span><span className="grid size-7 place-items-center rounded-full brand-gradient text-white"><Plus className="size-4" /></span></div>
               </div>
             </button>
           ) : (
-            <button key={i.id} disabled={!i.available} onClick={() => { haptic(); i.modifiers.length ? setSel(i) : onAdd({ item: i, qty: 1, mods: [], notes: '' }) }}
+            <button key={i.id} disabled={soldOut(i)} onClick={() => { haptic(); i.modifiers.length ? setSel(i) : onAdd({ item: i, qty: 1, mods: [], notes: '' }) }}
               className="flex w-full items-center gap-3 rounded-2xl border border-ink-100 bg-white p-2.5 text-start shadow-[var(--shadow-card)] transition active:scale-[.98] disabled:opacity-40">
               <DishTile item={i} icon={catOf(i.category_id)?.icon} className="size-14 shrink-0 rounded-xl" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{pick(i, 'name')}</div>
+                <div className="flex items-center gap-2"><span className="truncate text-sm font-medium">{pick(i, 'name')}</span><StockTag i={i} /></div>
                 <div className="truncate text-xs text-ink-500">{i.available ? pick(i, 'desc') : t('unavailable')}</div>
                 <div className="mt-0.5 text-sm font-semibold text-copper-700 num">{money(i.price, lang)}</div>
               </div>

@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, ReceiptText, MonitorPlay, UtensilsCrossed, Gift, CalendarHeart, FileText, Building2, Boxes, Truck,
-  Users, Settings, Smartphone, ConciergeBell, UserRound, LogOut, Menu as MenuIcon, X,
+  Users, Settings, Smartphone, ConciergeBell, UserRound, LogOut, Menu as MenuIcon, X, Activity,
 } from 'lucide-react'
+import { portalForRole } from '../lib/portals'
 import { useI18n } from '../lib/i18n'
 import { useAuth, type Role } from '../lib/auth'
 import { Logo, LangToggle, NotificationsBell } from '../components/common'
@@ -25,6 +26,7 @@ const groups: { key: string; items: Item[] }[] = [
     { to: '/admin/clients', key: 'nav_clients', icon: Building2, roles: MGR },
   ] },
   { key: 'grp_stock', items: [
+    { to: '/admin/stock-live', key: 'nav_stock_live', icon: Activity, roles: [...MGR, 'storekeeper', 'chef'] },
     { to: '/admin/inventory', key: 'nav_inventory', icon: Boxes, roles: [...MGR, 'storekeeper', 'chef'] },
     { to: '/admin/purchasing', key: 'nav_purchasing', icon: Truck, roles: [...MGR, 'storekeeper'] },
   ] },
@@ -45,6 +47,8 @@ export default function AdminLayout() {
   const [open, setOpen] = useState(false)
   const loc = useLocation()
   const role = profile!.role
+  const portal = portalForRole(role)
+  const { lang } = useI18n()
 
   const nav = (
     <nav className="flex-1 space-y-6 overflow-y-auto no-scrollbar px-3 py-4">
@@ -75,6 +79,7 @@ export default function AdminLayout() {
       {/* Sidebar */}
       <aside className={cx('hero-dark fixed inset-y-0 start-0 z-40 flex w-64 flex-col transition-transform',
         !open && 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full')}>
+        <div className="absolute inset-x-0 top-0 h-1" style={{ background: portal.accent }} />
         <div className="flex h-20 items-center justify-between px-5">
           <Logo className="h-11" />
           <button className="text-white/70 lg:hidden" onClick={() => setOpen(false)}><X /></button>
@@ -97,7 +102,10 @@ export default function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col lg:ms-64">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-ink-100 bg-blush-50/85 px-4 backdrop-blur-md sm:px-8">
           <button className="rounded-full p-2 hover:bg-ink-100 lg:hidden" onClick={() => setOpen(true)}><MenuIcon className="size-5" /></button>
-          <div className="text-sm text-ink-500 hidden sm:block">{t('app_tag')}</div>
+          <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-ink-800" style={{ background: portal.accentSoft }}>
+            <portal.icon className="size-3.5" />{portal.name[lang === 'ar' ? 0 : 1]}
+          </div>
+          <div className="hidden text-sm text-ink-500 md:block">{t('app_tag')}</div>
           <div className="ms-auto flex items-center gap-2">
             <LangToggle />
             <NotificationsBell />

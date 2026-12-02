@@ -18,5 +18,6 @@ export function errKey(e: unknown): string {
   if (m.includes('not_clocked_in')) return 'err_not_clocked_in'
   if (m.includes('shift_conflict')) return 'err_shift_conflict'
   if (m.includes('Invalid login')) return 'err_login'
+  if (m.includes('out_of_stock')) return 'err_out_of_stock'
   return m
 }

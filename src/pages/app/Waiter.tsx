@@ -62,7 +62,7 @@ export default function WaiterApp() {
 
   return (
     <MobileShell
-      title={t('nav_waiter')} subtitle={`${profile?.full_name} · ${t(`role_${profile?.role}`)}`}
+      title={t('nav_waiter')} subtitle={profile?.full_name}
       tab={tab} onTab={setTab}
       tabs={[
         { key: 'new', label: t('new_order'), icon: PlusCircle },
