@@ -23,3 +23,10 @@ export const toLocalInput = (d: Date) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
 }
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`)
+
+/** Avatar initials: Arabic names use the first two joined letters (a lone "أ" reads like a Latin "i"). */
+export const initials = (name: string) => {
+  const w = (name || '').trim().split(/\s+/)
+  if (/[؀-ۿ]/.test(w[0] || '')) return (w[0] || '').slice(0, 2)
+  return ((w[0]?.[0] || '') + (w[1]?.[0] || '')).toUpperCase()
+}

@@ -4,7 +4,7 @@ import { Plus, ChevronLeft, ChevronRight, Check, MapPin, Pin, Megaphone, AlertTr
 import { supabase } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useQuery, useRealtime } from '../../lib/hooks'
-import { fmtTime, fmtDate, num, toLocalInput } from '../../lib/format'
+import { fmtTime, fmtDate, num, toLocalInput, initials } from '../../lib/format'
 import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Progress, Select, SkeletonRows, Table, Tabs, Td, Textarea, Toggle, statusTone, cx } from '../../components/ui'
 
 export default function Team() {
@@ -228,7 +228,7 @@ function People() {
       <Table head={[t('name'), t('role'), t('phone'), t('status')]}>
         {(data.data || []).map((p) => (
           <tr key={p.id}>
-            <Td><div className="flex items-center gap-3"><div className="grid size-9 place-items-center rounded-full brand-gradient text-sm text-white">{p.full_name.slice(0, 1)}</div><div><div className="font-medium">{p.full_name}</div><div className="text-xs text-ink-400">{p.job_title}</div></div></div></Td>
+            <Td><div className="flex items-center gap-3"><div className="grid size-9 place-items-center rounded-full brand-gradient text-sm text-white">{initials(p.full_name)}</div><div><div className="font-medium">{p.full_name}</div><div className="text-xs text-ink-400">{p.job_title}</div></div></div></Td>
             <Td><Select value={p.role} onChange={(e) => setRole(p.id, e.target.value)} className="h-9 w-44">{['admin', 'manager', 'chef', 'waiter', 'staff', 'storekeeper', 'customer'].map((r) => <option key={r} value={r}>{t(`role_${r}`)}</option>)}</Select></Td>
             <Td className="text-ink-500" >{p.phone || '—'}</Td>
             <Td><Badge tone={p.active ? 'success' : 'neutral'}>{p.active ? t('available') : '—'}</Badge></Td>

@@ -5,7 +5,7 @@ import { ArrowRight, Pencil, FileText, Send, CheckCircle2, Plus, Trash2, Printer
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useQuery } from '../../lib/hooks'
-import { money, num, fmtDateTime, hijri } from '../../lib/format'
+import { money, num, fmtDateTime, hijri, initials } from '../../lib/format'
 import { Badge, Button, Card, Empty, Input, Select, SkeletonRows, Table, Td, statusTone } from '../../components/ui'
 import { EventForm } from './Events'
 
@@ -101,7 +101,7 @@ export default function EventDetail() {
           <div className="space-y-2 p-4">
             {(staff.data || []).map((s) => (
               <div key={s.profile_id} className="flex items-center gap-3 rounded-xl bg-blush-50 px-3 py-2">
-                <div className="grid size-9 place-items-center rounded-full brand-gradient text-sm text-white">{s.profiles.full_name.slice(0, 1)}</div>
+                <div className="grid size-9 place-items-center rounded-full brand-gradient text-sm text-white">{initials(s.profiles.full_name)}</div>
                 <div className="flex-1 text-sm"><div className="font-medium">{s.profiles.full_name}</div><div className="text-xs text-ink-500">{t(`role_${s.profiles.role}`)}</div></div>
                 <button className="text-ink-300 hover:text-danger-600" onClick={async () => { await supabase.from('event_staff').delete().eq('event_id', e.id).eq('profile_id', s.profile_id); staff.refetch() }}><Trash2 className="size-4" /></button>
               </div>
