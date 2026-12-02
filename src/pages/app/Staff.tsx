@@ -28,7 +28,7 @@ export default function StaffApp() {
     if (error) return toast.error(t(errKey(error)))
     haptic(40); toast.success(`${open.data ? t('clock_out') : t('clock_in')} ✓${pos ? ` · ${t('location_captured')}` : ''}`); open.refetch()
   }
-  const elapsed = open.data ? Math.floor((now - new Date(open.data.clock_in).getTime()) / 60000) : 0
+  const elapsed = open.data ? Math.max(0, Math.floor((now - new Date(open.data.clock_in).getTime()) / 60000)) : 0
 
   return (
     <MobileShell title={profile!.full_name} subtitle={profile!.job_title || t(`role_${profile!.role}`)} tab={tab} onTab={setTab}

@@ -11,6 +11,7 @@ const dict = {
   demo_accounts: ['حسابات العرض التجريبي', 'Demo accounts'], demo_hint: ['اضغط على أي دور للدخول مباشرة', 'Tap any role to sign in instantly'],
   welcome_back: ['أهلاً بعودتك', 'Welcome back'], login_sub: ['الفارق في كل ضيافة', 'The difference in every hospitality'],
   no_account: ['ليس لديك حساب؟', "Don't have an account?"], have_account: ['لديك حساب؟', 'Already have an account?'],
+  send_po: ['إرسال للمورد', 'Send to supplier'],
   choose_portal: ['اختر منصتك — كل فريق له بوابته وحسابه الخاص', 'Choose your platform — every team has its own portal and account'],
   all_portals: ['كل البوابات', 'All portals'], wrong_portal: ['هذا الحساب لا يتبع هذه البوابة. استخدم', 'This account belongs to another portal. Use'],
   check_email: ['تحقق من بريدك لتفعيل الحساب', 'Check your email to confirm your account'],

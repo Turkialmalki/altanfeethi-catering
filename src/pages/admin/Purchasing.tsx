@@ -102,7 +102,7 @@ function PODetail({ id, onClose }: { id: string; onClose: () => void }) {
     <Modal open onClose={onClose} wide title={<span className="num">{p.number} · {p.suppliers.name}</span>}
       footer={<>
         {editable && <Button variant="ghost" className="me-auto text-danger-600" onClick={async () => { await supabase.from('purchase_orders').update({ status: 'cancelled' }).eq('id', id); onClose() }}>{t('cancel')}</Button>}
-        {editable && <Button icon={<Send className="size-4 flip-rtl" />} disabled={!p.purchase_order_lines.length} onClick={async () => { await supabase.from('purchase_orders').update({ status: 'sent' }).eq('id', id); toast.success(t('done')); po.refetch() }}>{t('send_quote')}</Button>}
+        {editable && <Button icon={<Send className="size-4 flip-rtl" />} disabled={!p.purchase_order_lines.length} onClick={async () => { await supabase.from('purchase_orders').update({ status: 'sent' }).eq('id', id); toast.success(t('done')); po.refetch() }}>{t('send_po')}</Button>}
         {receivable && <Button variant="success" loading={busy} icon={<PackageCheck className="size-4" />} onClick={receive}>{t('receive')}</Button>}
       </>}>
       <div className="mb-4 flex flex-wrap gap-2"><Badge tone={statusTone(p.status)}>{t(`po_${p.status}`)}</Badge><Badge>{t('expected')}: {fmtDate(p.expected_date, lang)}</Badge>{p.notes && <Badge tone="copper">{p.notes}</Badge>}</div>
