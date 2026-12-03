@@ -64,7 +64,7 @@ export default function Lounges() {
                 </div>
                 <Button size="sm" variant="outline" icon={<Pencil className="size-4" />} onClick={() => setEdit({ kind: 'terminal', row: term })}>{t('edit')}</Button>
                 <Button size="sm" variant={term.active ? 'outline' : 'success'} icon={<Power className="size-4" />} onClick={() => run(supabase.from('terminals').update({ active: !term.active }).eq('id', term.id), t('saved'))}>{term.active ? t('deactivate') : t('activate')}</Button>
-                <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => run(supabase.from('terminals').delete().eq('id', term.id))}>{t('delete')}</Button>
+                <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => toast.error(t('err_terminal_deactivate_only'))}>{t('delete')}</Button>
                 <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setEdit({ kind: 'lounge', parent: term.id })}>{t('new_lounge')}</Button>
               </Card>
 
