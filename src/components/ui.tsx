@@ -1,5 +1,6 @@
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { X, Loader2, Inbox } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { useI18n } from '../lib/i18n'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -73,7 +74,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [open, onClose])
   if (!open) return null
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6">
       <div className="absolute inset-0 bg-ink-950/50 backdrop-blur-sm" onClick={onClose} />
       <div className={cx('relative w-full animate-[var(--animate-fade-up)] rounded-t-3xl sm:rounded-3xl bg-white shadow-[var(--shadow-pop)] max-h-[92vh] flex flex-col', wide ? 'sm:max-w-4xl' : 'sm:max-w-lg')}>
@@ -84,8 +85,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
         <div className="overflow-y-auto scroll-thin px-6 py-5">{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-ink-100 px-6 py-4">{footer}</div>}
       </div>
-    </div>
-  )
+    </div>, document.body)
 }
 
 export function Stat({ label, value, icon, sub, tone = 'copper' }: { label: string; value: ReactNode; icon?: ReactNode; sub?: ReactNode; tone?: 'copper' | 'dark' | 'success' | 'warning' | 'danger' }) {

@@ -128,8 +128,8 @@ body {
 
 .anim-sheet { animation: sheet-up .42s cubic-bezier(.32,.72,0,1) both; }
 .anim-fade { animation: fade-in .25s ease both; }
-.anim-pop { animation: pop-in .45s cubic-bezier(.2,.9,.25,1.2) both; }
-.anim-slide { animation: slide-in .35s cubic-bezier(.2,.8,.2,1) both; }
+.anim-pop { animation: pop-in .45s cubic-bezier(.2,.9,.25,1.2) backwards; }
+.anim-slide { animation: slide-in .35s cubic-bezier(.2,.8,.2,1) backwards; }
 .anim-ring { animation: ring-pulse 1.8s ease-out infinite; }
 .anim-flash { animation: flash-bg 1.1s ease 3; }
 .check-draw path { stroke-dasharray: 48; animation: check-draw .5s .15s ease-out both; }

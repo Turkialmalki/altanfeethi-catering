@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, ChevronLeft, X } from 'lucide-react'
 import { cx } from './ui'
 
@@ -13,7 +14,7 @@ export function Sheet({ open, onClose, title, children, footer, tall }: { open: 
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [open, onClose])
   if (!open) return null
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <div className="anim-fade absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <div className={cx('anim-sheet relative flex w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-[#f7f4f2] shadow-[var(--shadow-pop)] sm:rounded-[28px]', tall ? 'h-[92vh] sm:h-[86vh]' : 'max-h-[92vh]')}
@@ -33,8 +34,7 @@ export function Sheet({ open, onClose, title, children, footer, tall }: { open: 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 scroll-thin">{children}</div>
         {footer && <div className="shrink-0 border-t hairline bg-white/70 px-5 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3 backdrop-blur">{footer}</div>}
       </div>
-    </div>
-  )
+    </div>, document.body)
 }
 
 /** iOS segmented control with a sliding thumb. */
