@@ -41,11 +41,11 @@ export default function WebLink() {
       const { data, error } = await supabase.rpc('table_info', { p_code: code })
       if (error) { setErr(errKey(error)); setStep('error'); return }
       setInfo(data as Info)
-      if ((data as Info).lounge.provider !== 'new') { setErr('lounge_on_foodics'); setStep('error'); return }
+      if ((data as Info).lounge.provider !== 'new') { setErr('err_lounge_on_foodics'); setStep('error'); return }
       // a member signed in to the app opens the same session as a verified member
       if (!token && session && profile?.role === 'customer') {
         const r = await supabase.rpc('member_session', { p_code: code })
-        if (r.error) { setErr(errKey(r.error)); setStep(errKey(r.error) === 'not_checked_in' ? 'blocked' : 'error'); return }
+        if (r.error) { setErr(errKey(r.error)); setStep(errKey(r.error) === 'err_not_checked_in' ? 'blocked' : 'error'); return }
         const tk = (r.data as any).token; setToken(tk); try { localStorage.setItem(storeKey, tk) } catch { /* ignore */ }
         setStep('app'); return
       }
@@ -69,7 +69,7 @@ export default function WebLink() {
     setBusy(false)
     if (error) {
       const k = errKey(error)
-      if (k === 'not_checked_in') { setStep('blocked'); return }
+      if (k === 'err_not_checked_in') { setStep('blocked'); return }
       haptic(80); toast.error(t(k)); setOtp(['', '', '', '']); boxes.current[0]?.focus(); return
     }
     const tk = (data as any).token
@@ -111,8 +111,8 @@ export default function WebLink() {
           {step === 'error' && (
             <div className="anim-pop flex flex-1 flex-col items-center justify-center text-center">
               <div className="grid size-20 place-items-center rounded-full bg-white shadow-[var(--shadow-card)]"><QrCode className="size-9 text-copper-500" /></div>
-              <div className="mt-5 text-[22px] font-bold tracking-tight">{err === 'lounge_on_foodics' ? t('foodics_lounge_title') : err === 'lounge_not_found' ? 'LOUNGE_NOT_FOUND' : t('ntf_table_not_recognized_title')}</div>
-              <div className="mt-2 max-w-xs text-[15px] text-ink-500">{err === 'lounge_on_foodics' ? t('foodics_lounge_body') : err === 'lounge_not_found' ? t('err_lounge_not_found') : t('ntf_table_not_recognized')}</div>
+              <div className="mt-5 text-[22px] font-bold tracking-tight">{err === 'err_lounge_on_foodics' ? t('foodics_lounge_title') : err === 'err_lounge_not_found' ? 'LOUNGE_NOT_FOUND' : t('ntf_table_not_recognized_title')}</div>
+              <div className="mt-2 max-w-xs text-[15px] text-ink-500">{err === 'err_lounge_on_foodics' ? t('foodics_lounge_body') : err === 'err_lounge_not_found' ? t('err_lounge_not_found') : t('ntf_table_not_recognized')}</div>
               <button onClick={() => window.location.reload()} className="press mt-6 rounded-full bg-ink-900 px-6 py-3 text-[15px] font-medium text-white">{t('retry')}</button>
             </div>
           )}
@@ -212,7 +212,7 @@ export function GuestApp({ token, onExpired, embedded }: { token: string; onExpi
   const [rate, setRate] = useState<GOrder | null>(null)
   const [wrBusy, setWrBusy] = useState(false)
   useEffect(() => { try { localStorage.setItem(`cart-${token}`, JSON.stringify(cart)) } catch { /* ignore */ } }, [cart, token])
-  useEffect(() => { if (error === 'session_expired') onExpired() }, [error]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (error === 'err_session_expired') onExpired() }, [error]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const count = cart.reduce((s, l) => s + l.qty, 0)
   const total = cart.reduce((s, l) => s + lineTotal(l), 0)

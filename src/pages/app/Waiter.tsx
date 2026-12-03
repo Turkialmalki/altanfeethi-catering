@@ -190,7 +190,7 @@ function InboxView({ inbox, onShift }: { inbox: ReturnType<typeof useInbox>; onS
   useNow(15000)
   const run = async (fn: string, args: any) => {
     const { error } = await supabase.rpc(fn, args)
-    if (error) { haptic(80); toast.error(errKey(error) === 'already_taken' ? t('err_already_taken') : t(errKey(error))) } else haptic(25)
+    if (error) { haptic(80); toast.error(errKey(error) === 'err_already_taken' ? t('err_already_taken') : t(errKey(error))) } else haptic(25)
     inbox.refetch()
   }
   if (!onShift && !inbox.calls.length && !inbox.orders.length) return <div className="px-4"><div className="ios-card p-8 text-center"><BellRing className="mx-auto size-10 text-ink-300" /><div className="mt-3 text-[15px] font-semibold">{t('off_shift')}</div><div className="mt-1 text-[13px] text-ink-500">{t('off_shift_hint')}</div></div></div>
@@ -279,12 +279,12 @@ function VerifyGuest({ table, onClose, onVerified }: { table: { id: string; labe
     setBusy(true); setErr('')
     const { data, error } = await supabase.rpc('verify_guest', { p_table: table.id, p_method: m, p_value: m === 'fr' && /^\d+$/.test(v.trim()) ? `FR-${v.trim()}` : v })
     setBusy(false)
-    if (error) { haptic(80); const k = errKey(error); setErr(t(k)); if (k === 'invalid_membership_qr') setMode('fr'); return }
+    if (error) { haptic(80); const k = errKey(error); setErr(t(k)); if (k === 'err_invalid_membership_qr') { setMode('fr'); setValue('') } return }
     onVerified(data as Guest)
   }
   return (
     <Sheet open={!!table} onClose={onClose} title={`${t('verify_guest')} · ${t('table')} ${table?.label || ''}`}>
-      <Segmented value={mode} onChange={(m) => { setMode(m); setErr('') }} items={[{ value: 'qr', label: <span className="inline-flex items-center gap-1.5"><ScanLine className="size-4" />{t('membership_qr')}</span> }, { value: 'fr', label: <span className="inline-flex items-center gap-1.5"><KeyRound className="size-4" />{t('fr_number')}</span> }]} />
+      <Segmented value={mode} onChange={(m) => { setMode(m); setErr(''); setValue('') }} items={[{ value: 'qr', label: <span className="inline-flex items-center gap-1.5"><ScanLine className="size-4" />{t('membership_qr')}</span> }, { value: 'fr', label: <span className="inline-flex items-center gap-1.5"><KeyRound className="size-4" />{t('fr_number')}</span> }]} />
       {mode === 'qr' ? (
         <div className="mt-4 space-y-3">
           <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-[24px] bg-ink-900">

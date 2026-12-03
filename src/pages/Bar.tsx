@@ -62,7 +62,7 @@ export default function Bar() {
                     <div className="text-xs text-white/55">{z(c.zones)} · <span className="num">{c.number}</span> · {fmtTime(c.created_at, lang)}</div>
                     <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
                       <span className="rounded-full bg-white/10 px-2 py-0.5">{t(`wr_${c.status}`)}</span>
-                      {c.accepted?.full_name && <span className="rounded-full bg-white/10 px-2 py-0.5">{c.profiles.full_name}</span>}
+                      {c.accepted?.full_name && <span className="rounded-full bg-white/10 px-2 py-0.5">{c.accepted.full_name}</span>}
                       {c.routed_to === 'admin' && <span className="rounded-full bg-warning-600 px-2 py-0.5">{t('no_waiter_on_shift')}</span>}
                       {c.reminded_at && <span className="rounded-full bg-white/10 px-2 py-0.5">{t('reminder')} ✓</span>}
                       {c.escalated_at && <span className="rounded-full bg-danger-600 px-2 py-0.5">{t('escalated')}</span>}

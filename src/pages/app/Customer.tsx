@@ -39,7 +39,7 @@ export default function CustomerApp() {
   const [placed, setPlaced] = useState<{ number: string } | null>(null)
   const [wrBusy, setWrBusy] = useState(false)
   useRealtime(['orders', 'waiter_requests', 'checkins'], () => { reload(); lounge.refetch() }, 'member')
-  useEffect(() => { if (stErr === 'session_expired' || stErr === 'not_checked_in') { setTable(null); localStorage.removeItem('member-table') } }, [stErr])
+  useEffect(() => { if (stErr === 'err_session_expired' || stErr === 'err_not_checked_in') { setTable(null); localStorage.removeItem('member-table') } }, [stErr])
   useEffect(() => { if (lounge.data === null && !lounge.loading) { setTable(null); localStorage.removeItem('member-table') } }, [lounge.data, lounge.loading])
 
   const count = cart.reduce((s, l) => s + l.qty, 0)
@@ -189,7 +189,7 @@ function TablePicker({ open, onClose, onOpen }: { open: boolean; onClose: () => 
   const go = async (c: string) => {
     setBusy(c)
     const { data, error } = await supabase.rpc('member_session', { p_code: c })
-    if (error) { setBusy(null); haptic(80); const k = errKey(error); return toast.error(k === 'table_not_found' ? t('ntf_table_not_recognized') : t(k)) }
+    if (error) { setBusy(null); haptic(80); const k = errKey(error); return toast.error(k === 'err_table_not_found' ? t('ntf_table_not_recognized') : t(k)) }
     const { data: info } = await supabase.rpc('table_info', { p_code: c })
     setBusy(null)
     onOpen({ code: (info as any).code, label: (info as any).label, zone_ar: (info as any).zone.name_ar, zone_en: (info as any).zone.name_en, token: (data as any).token })
