@@ -16,18 +16,19 @@ export function Emblem({ className }: { className?: string }) {
   return <img src="/brand/emblem.svg" alt="" className={cx('h-7 w-auto', className)} />
 }
 
-export function LangToggle({ dark }: { dark?: boolean }) {
+export function LangToggle({ dark, compact }: { dark?: boolean; compact?: boolean }) {
   const { lang, setLang, t } = useI18n()
   return (
     <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
       className={cx('inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition',
         dark ? 'glass text-white hover:bg-white/15' : 'border border-ink-200 bg-white text-ink-700 hover:border-copper-400')}>
-      <Globe className="size-4" />{t('language')}
+      <Globe className="size-4" />{compact ? (lang === 'ar' ? 'EN' : 'ع') : t('language')}
     </button>
   )
 }
 
-type Notif = { id: string; title: string; body: string | null; link: string | null; read: boolean; created_at: string }
+type Notif = { id: string; title: string; body: string | null; title_en?: string | null; body_en?: string | null; kind?: string | null; link: string | null; read: boolean; created_at: string }
+const nt = (n: Notif, lang: string) => ({ title: (lang === 'en' && n.title_en) || n.title, body: (lang === 'en' && n.body_en) || n.body })
 export function NotificationsBell({ dark }: { dark?: boolean }) {
   const { t, lang } = useI18n()
   const { profile } = useAuth()
@@ -41,10 +42,10 @@ export function NotificationsBell({ dark }: { dark?: boolean }) {
     if (!q.data) return
     if (seen.current) {
       const fresh = q.data.filter((n) => !seen.current!.has(n.id) && !n.read)
-      fresh.slice(0, 2).forEach((n) => { toast(n.title, { description: n.body || undefined }); beep() })
+      fresh.slice(0, 2).forEach((n) => { const x = nt(n, lang); toast(x.title, { description: x.body || undefined }); beep() })
     }
     seen.current = new Set(q.data.map((n) => n.id))
-  }, [q.data])
+  }, [q.data]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
     document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h)
@@ -69,8 +70,8 @@ export function NotificationsBell({ dark }: { dark?: boolean }) {
             {(q.data || []).map((n) => (
               <button key={n.id} onClick={async () => { await supabase.from('notifications').update({ read: true }).eq('id', n.id); setOpen(false); q.refetch(); if (n.link) nav(n.link) }}
                 className={cx('block w-full border-b border-ink-100 px-4 py-3 text-start hover:bg-blush-50', !n.read && 'bg-blush-50/70')}>
-                <div className="flex items-center gap-2 text-sm font-medium">{!n.read && <span className="size-2 rounded-full bg-copper-500" />}{n.title}</div>
-                {n.body && <div className="mt-0.5 text-xs text-ink-500">{n.body}</div>}
+                <div className="flex items-center gap-2 text-sm font-medium">{!n.read && <span className="size-2 rounded-full bg-copper-500" />}{nt(n, lang).title}</div>
+                {nt(n, lang).body && <div className="mt-0.5 text-xs text-ink-500">{nt(n, lang).body}</div>}
                 <div className="mt-1 text-[11px] text-ink-400">{fmtDateTime(n.created_at, lang)}</div>
               </button>
             ))}

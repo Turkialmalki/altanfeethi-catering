@@ -62,9 +62,11 @@ export default function Login() {
   const [phone, setPhone] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
   const L = lang === 'ar' ? 0 : 1
+  const next = new URLSearchParams(window.location.search).get('next')
+  const dest = (r: Role) => (next && next.startsWith('/t/') && r === 'customer' ? next : homeFor(r))
 
   if (!portal) return <Navigate to="/" replace />
-  if (session && profile && !busy) return <Navigate to={homeFor(profile.role)} replace />
+  if (session && profile && !busy) return <Navigate to={dest(profile.role)} replace />
 
   const signIn = async (e: string, p: string) => {
     setBusy(e)
@@ -80,7 +82,7 @@ export default function Login() {
       return
     }
     setBusy(null)
-    nav(homeFor(role))
+    nav(dest(role))
   }
   const signUp = async () => {
     setBusy('up')

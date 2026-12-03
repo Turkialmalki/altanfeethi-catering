@@ -3,7 +3,7 @@ import { initials } from '../lib/format'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, ReceiptText, MonitorPlay, UtensilsCrossed, Gift, CalendarHeart, FileText, Building2, Boxes, Truck,
-  Users, Settings, Smartphone, ConciergeBell, UserRound, LogOut, Menu as MenuIcon, X, Activity,
+  Users, Settings, Smartphone, ConciergeBell, UserRound, LogOut, Menu as MenuIcon, X, Activity, Radar, MapPinned, CalendarClock, Cable, Wine,
 } from 'lucide-react'
 import { portalForRole } from '../lib/portals'
 import { useI18n } from '../lib/i18n'
@@ -19,6 +19,13 @@ const groups: { key: string; items: Item[] }[] = [
     { to: '/admin/orders', key: 'nav_orders', icon: ReceiptText, roles: MGR },
     { to: '/kds', key: 'nav_kds', icon: MonitorPlay, roles: [...MGR, 'chef'], ext: true },
     { to: '/admin/menu', key: 'nav_menu', icon: UtensilsCrossed, roles: [...MGR, 'chef'] },
+  ] },
+  { key: 'grp_lounge', items: [
+    { to: '/admin/service', key: 'nav_service', icon: Radar, roles: MGR },
+    { to: '/admin/lounges', key: 'nav_lounges', icon: MapPinned, roles: MGR },
+    { to: '/admin/shifts', key: 'nav_shifts', icon: CalendarClock, roles: MGR },
+    { to: '/admin/integration', key: 'nav_integration', icon: Cable, roles: MGR },
+    { to: '/bar', key: 'nav_bar', icon: Wine, roles: [...MGR, 'chef'], ext: true },
   ] },
   { key: 'grp_sales', items: [
     { to: '/admin/events', key: 'nav_events', icon: CalendarHeart, roles: MGR },

@@ -11,7 +11,7 @@ import { Emblem, LangToggle, NotificationsBell } from '../components/common'
 import { cx } from '../components/ui'
 
 type Item = { id: string; name_ar: string; name_en: string; qty: number; status: string; station: string; notes: string | null; modifiers: any[] }
-type Ticket = { id: string; number: string; status: string; table_label: string | null; order_type: string; channel: string; guests: number; notes: string | null; created_at: string; ready_at: string | null; total: number; order_items: Item[] }
+type Ticket = { id: string; number: string; status: string; table_label: string | null; order_type: string; channel: string; guests: number; notes: string | null; created_at: string; ready_at: string | null; total: number; source: string | null; zones: { name_ar: string; name_en: string } | null; lounges: { name_ar: string; name_en: string } | null; clients: { name: string } | null; order_items: Item[] }
 
 const STATIONS = ['all', 'hot', 'grill', 'cold', 'pastry', 'drinks'] as const
 
@@ -20,17 +20,19 @@ export default function Kds() {
   const { profile, signOut } = useAuth()
   const [station, setStation] = useState<(typeof STATIONS)[number]>('all')
   const [sound, setSound] = useState(true)
+  const [flash, setFlash] = useState(0)
+  const [declining, setDeclining] = useState<string | null>(null)
   const now = useNow(10000)
   const q = useQuery<Ticket[]>(() => supabase.from('orders')
-    .select('id, number, status, table_label, order_type, channel, guests, notes, created_at, ready_at, total, order_items(id, name_ar, name_en, qty, status, station, notes, modifiers)')
+    .select('id, number, status, table_label, order_type, channel, guests, notes, created_at, ready_at, total, source, zones(name_ar, name_en), lounges(name_ar, name_en), clients(name), order_items(id, name_ar, name_en, qty, status, station, notes, modifiers)')
     .or(`status.in.(pending,confirmed,preparing),and(status.eq.ready,ready_at.gt.${new Date(Date.now() - 20 * 60000).toISOString()})`)
-    .order('created_at'))
+    .order('created_at') as any)
   const known = useRef<Set<string> | null>(null)
   useRealtime(['orders', 'order_items'], () => q.refetch(), 'kds')
   useEffect(() => {
     if (!q.data) return
     const ids = new Set(q.data.filter((o) => o.status !== 'ready').map((o) => o.id))
-    if (known.current && [...ids].some((id) => !known.current!.has(id))) { if (sound) beep(); toast.success(t('new_order')) }
+    if (known.current && [...ids].some((id) => !known.current!.has(id))) { if (sound) { beep(); setTimeout(beep, 450) } setFlash(Date.now()); toast.success(t('new_order')) }
     known.current = ids
   }, [q.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -58,7 +60,8 @@ export default function Kds() {
   }, [tickets, lang])
 
   return (
-    <div className="flex h-full min-h-screen flex-col bg-ink-950 text-white">
+    <div className="relative flex h-full min-h-screen flex-col bg-ink-950 text-white">
+      {flash > 0 && <div key={flash} className="anim-flash pointer-events-none fixed inset-0 z-40 border-[6px] border-copper-500" />}
       <header className="relative flex flex-wrap items-center gap-3 border-b border-white/10 bg-ink-900 px-4 py-3">
         <div className="absolute inset-x-0 top-0 h-1 bg-[#3E9A72]" />
         <Emblem className="h-8" />
@@ -90,13 +93,23 @@ export default function Kds() {
           <div className="flex gap-3 overflow-x-auto no-scrollbar">
             {pending.map((o) => (
               <div key={o.id} className="flex shrink-0 items-center gap-4 rounded-2xl bg-ink-800 px-4 py-3 animate-[var(--animate-pulse-ring)]">
+                <div className="grid size-14 place-items-center rounded-xl bg-copper-500 text-xl font-bold">{o.table_label || '—'}</div>
                 <div>
-                  <div className="font-semibold num">{o.number} · {t(`ot_${o.order_type}`)}</div>
+                  <div className="font-semibold num">{o.number} · {o.clients?.name || t(`ot_${o.order_type}`)}</div>
+                  {o.zones && <div className="text-xs text-copper-300">{lang === 'ar' ? o.lounges?.name_ar : o.lounges?.name_en} · {lang === 'ar' ? o.zones.name_ar : o.zones.name_en}</div>}
                   <div className="text-xs text-white/55">{o.order_items.map((i) => `${i.qty}× ${lang === 'ar' ? i.name_ar : i.name_en}`).join('، ')}</div>
-                  <div className="text-xs text-copper-300 num">{money(o.total, lang)}</div>
                 </div>
-                <button onClick={() => call('set_order_status', { p_order: o.id, p_status: 'confirmed' })} className="rounded-full bg-success-600 px-4 py-2 text-sm font-medium">{t('kds_accept')}</button>
-                <button onClick={() => call('set_order_status', { p_order: o.id, p_status: 'cancelled' })} className="rounded-full bg-white/10 p-2"><X className="size-4" /></button>
+                {declining === o.id ? (
+                  <div className="flex items-center gap-1.5">
+                    {(['decline_r_stock', 'decline_r_closed', 'decline_r_busy'] as const).map((r) => (
+                      <button key={r} onClick={() => { setDeclining(null); call('decline_order', { p_order: o.id, p_reason: t(r) }) }} className="rounded-full bg-danger-600 px-3 py-2 text-xs font-medium">{t(r)}</button>
+                    ))}
+                    <button onClick={() => setDeclining(null)} className="rounded-full bg-white/10 p-2"><X className="size-4" /></button>
+                  </div>
+                ) : <>
+                  <button onClick={() => call('set_order_status', { p_order: o.id, p_status: 'confirmed' })} className="rounded-full bg-success-600 px-5 py-2.5 text-sm font-semibold">{t('kds_accept')}</button>
+                  <button onClick={() => setDeclining(o.id)} className="rounded-full bg-white/10 px-4 py-2.5 text-sm">{t('decline')}</button>
+                </>}
               </div>
             ))}
           </div>
@@ -144,7 +157,7 @@ function TicketCard({ o, call, now }: { o: Ticket; call: (fn: string, a: Record<
       <div className={cx('flex items-center justify-between px-4 py-2.5', header)}>
         <div>
           <div className="text-lg font-bold num leading-tight">{o.table_label || t(`ot_${o.order_type}`)}</div>
-          <div className="text-[11px] opacity-80 num">{o.number} · {t(`ch_${o.channel}`)}{o.guests ? ` · ${o.guests} ${t('guests')}` : ''}</div>
+          <div className="text-[11px] opacity-80 num">{o.number} · {o.zones ? `${(lang === 'ar' ? o.zones.name_ar : o.zones.name_en).split('—')[0]}${o.clients ? ` · ${o.clients.name}` : ''}` : `${t(`ch_${o.channel}`)}${o.guests ? ` · ${o.guests} ${t('guests')}` : ''}`}</div>
         </div>
         <div className="flex items-center gap-1 text-lg font-bold num"><Clock className="size-4" />{age}<span className="text-xs font-normal">{t('minutes')}</span></div>
       </div>
