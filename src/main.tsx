@@ -22,8 +22,8 @@ const LiveStock = lazy(() => import('./pages/admin/LiveStock'))
 const Team = lazy(() => import('./pages/admin/Team'))
 const Settings = lazy(() => import('./pages/admin/Settings'))
 const Kds = lazy(() => import('./pages/Kds'))
-const Bar = lazy(() => import('./pages/Bar'))
 const Lounges = lazy(() => import('./pages/admin/Lounges'))
+const LoungeStockPage = lazy(() => import('./pages/admin/LoungeStockPage'))
 const ShiftsPage = lazy(() => import('./pages/admin/Shifts'))
 const Service = lazy(() => import('./pages/admin/Service'))
 const Integration = lazy(() => import('./pages/admin/Integration'))
@@ -85,11 +85,11 @@ function App() {
           <Route path="settings" element={<Guard roles={MGR}><Settings /></Guard>} />
           <Route path="service" element={<Guard roles={MGR}><Service /></Guard>} />
           <Route path="lounges" element={<Guard roles={MGR}><Lounges /></Guard>} />
+          <Route path="lounge-stock" element={<Guard roles={MGR}><LoungeStockPage /></Guard>} />
           <Route path="shifts" element={<Guard roles={MGR}><ShiftsPage /></Guard>} />
           <Route path="integration" element={<Guard roles={MGR}><Integration /></Guard>} />
         </Route>
         <Route path="/kds" element={<Guard roles={[...MGR, 'chef']}><Kds /></Guard>} />
-        <Route path="/bar" element={<Guard roles={[...MGR, 'chef', 'waiter']}><Bar /></Guard>} />
         <Route path="/t/:code" element={<Suspense fallback={<Splash />}><WebLink /></Suspense>} />
         <Route path="/app/waiter" element={<Guard roles={[...MGR, 'waiter']}><WaiterApp /></Guard>} />
         <Route path="/app/customer/*" element={<Guard roles={[...MGR, 'customer']}><CustomerApp /></Guard>} />

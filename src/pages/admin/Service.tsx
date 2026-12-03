@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { Hand, ChefHat, AlertTriangle, LogOut, UserCheck, Plane, BellRing, Timer, Ban, Siren, Users, Plus, ShieldAlert } from 'lucide-react'
+import { Hand, ChefHat, AlertTriangle, LogOut, UserCheck, Plane, Timer, Ban, Users, Plus, ShieldAlert } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useQuery, useRealtime, useNow } from '../../lib/hooks'
@@ -19,8 +19,9 @@ export default function Service() {
   const orders = useQuery<any[]>(() => lids.length ? supabase.from('orders').select('id, number, status, created_at, escalated_at, table_label, source, total, lounge_id, client_id, zones(name_ar, name_en), clients(name), assignee:profiles!orders_assigned_to_fkey(full_name)')
     .in('lounge_id', lids).not('status', 'in', '(served,completed,cancelled)').order('created_at') : Promise.resolve({ data: [], error: null }) as any, [key])
   const after = useQuery<any[]>(() => supabase.rpc('open_orders_checked_out'))
-  const alerts = useQuery<any[]>(() => supabase.from('request_alerts').select('id, kind, ref_id, reason, sent_at, accepted_at, profiles(full_name, role)').in('reason', ['escalation', 'no_waiter', 'handover', 'reminder']).order('sent_at', { ascending: false }).limit(40))
-  useRealtime(['waiter_requests', 'orders', 'request_alerts', 'checkins'], () => { calls.refetch(); orders.refetch(); after.refetch(); alerts.refetch() }, 'service')
+  const alerts = useQuery<any[]>(() => supabase.from('request_alerts').select('id, kind, ref_id, reason, sent_at, accepted_at, profiles(full_name, role)').in('reason', ['reminder', 'handover']).order('sent_at', { ascending: false }).limit(30))
+  const cases = useQuery<any[]>(() => supabase.from('hayak_cases').select('*').order('created_at', { ascending: false }).limit(50))
+  useRealtime(['waiter_requests', 'orders', 'request_alerts', 'checkins', 'hayak_cases'], () => { calls.refetch(); orders.refetch(); after.refetch(); alerts.refetch(); cases.refetch() }, 'service')
   const [tab, setTab] = useState<'live' | 'checkout' | 'esc' | 'checkins'>('live')
   const st = useQuery<any>(() => supabase.from('settings').select('order_escalate_min, waiter_reminder_min, waiter_escalate_min').eq('id', 1).single())
   const lim = st.data?.order_escalate_min || 45
@@ -37,13 +38,11 @@ export default function Service() {
     const { error } = await supabase.rpc('set_order_status', { p_order: id, p_status: 'cancelled' })
     if (error) toast.error(t(errKey(error))); else { toast.success(t('order_cancelled_guest_notified')); after.refetch(); orders.refetch() }
   }
-  const run = async () => { const { data, error } = await supabase.rpc('run_escalations'); if (error) toast.error(t(errKey(error))); else { const d = data as any; toast.success(`${t('escalations_checked')}: ${d.orders_escalated + d.calls_escalated + d.calls_reminded + d.handed_over}`); alerts.refetch() } }
 
   return (
     <div>
       <PageHeader title={t('nav_service')} sub={t('service_sub')} actions={<>
-        <Button variant="outline" size="sm" icon={<Siren className="size-4" />} onClick={run}>{t('run_escalations')}</Button>
-        <Tabs value={tab} onChange={setTab} items={[{ value: 'live', label: t('live_floor') }, { value: 'checkout', label: t('open_after_checkout'), count: after.data?.length }, { value: 'esc', label: t('escalations') }, { value: 'checkins', label: t('checkins') }]} />
+        <Tabs value={tab} onChange={setTab} items={[{ value: 'live', label: t('live_floor') }, { value: 'checkout', label: t('open_after_checkout'), count: after.data?.length }, { value: 'esc', label: t('escalations'), count: cases.data?.length }, { value: 'checkins', label: t('checkins') }]} />
       </>} />
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label={t('active_calls')} value={activeCalls.length} icon={<Hand className="size-5" />} />
@@ -66,7 +65,7 @@ export default function Service() {
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <Badge tone={c.status === 'requested' ? 'warning' : c.status === 'completed' ? 'success' : c.status === 'cancelled' ? 'neutral' : 'info'}>{t(`wr_${c.status}`)}</Badge>
-                    <div className="flex gap-1">{c.routed_to === 'admin' && <Badge tone="danger">{t('no_waiter_on_shift')}</Badge>}{c.escalated_at && <Badge tone="danger">{t('escalated')}</Badge>}</div>
+                    <div className="flex gap-1">{c.routed_to === 'hayak' && <Badge tone="danger">HAYAK</Badge>}{c.escalated_at && <Badge tone="danger">{t('escalated')}</Badge>}</div>
                   </div>
                 </div>
               ))}
@@ -112,21 +111,37 @@ export default function Service() {
       )}
 
       {tab === 'esc' && (
-        <Card>
-          <div className="border-b border-ink-100 px-5 py-3.5 text-sm text-ink-500">{t('escalations_hint')}</div>
-          <Table head={[t('time'), t('type'), t('reason'), t('reference'), t('sent_to'), t('accepted_at')]}>
-            {(alerts.data || []).map((a) => (
-              <tr key={a.id}>
-                <Td className="num">{fmtTime(a.sent_at, lang)}</Td>
-                <Td>{a.kind === 'order' ? <span className="inline-flex items-center gap-1"><ChefHat className="size-3.5" />{t('food_order')}</span> : <span className="inline-flex items-center gap-1"><Hand className="size-3.5" />{t('waiter_call')}</span>}</Td>
-                <Td><Badge tone={a.reason === 'escalation' ? 'danger' : a.reason === 'no_waiter' ? 'warning' : a.reason === 'handover' ? 'info' : 'neutral'}>{t(`reason_${a.reason}`)}</Badge></Td>
-                <Td className="num">{ref.get(a.ref_id) || '—'}</Td>
-                <Td>{a.profiles?.full_name} <span className="text-xs text-ink-400">({t(`role_${a.profiles?.role}`)})</span></Td>
-                <Td className="num">{a.accepted_at ? fmtTime(a.accepted_at, lang) : '—'}</Td>
-              </tr>
-            ))}
-          </Table>
-        </Card>
+        <div className="space-y-5">
+          <Card>
+            <div className="flex items-center gap-2 border-b border-ink-100 px-5 py-3.5"><ShieldAlert className="size-4 text-danger-600" /><span className="font-semibold">{t('hayak_cases')}</span><Badge>{t('view_only')}</Badge><span className="ms-auto text-xs text-ink-500">{t('escalations_hint')}</span></div>
+            <Table head={[t('time'), t('hayak_case'), t('reason'), t('reference'), t('table'), t('assigned_to'), 'SLA', t('status')]}>
+              {(cases.data || []).map((c) => (
+                <tr key={c.id}>
+                  <Td className="num">{fmtTime(c.created_at, lang)}</Td><Td className="font-semibold num">{c.case_number}</Td>
+                  <Td><Badge tone={c.reason === 'no_waiter_on_shift' || c.reason === 'shift_ended_no_waiter' ? 'warning' : 'danger'}>{t(`hr_${c.reason}`)}</Badge></Td>
+                  <Td className="num">{c.reference}</Td><Td>{c.table_label}</Td><Td>{t('terminal_manager')}</Td><Td className="text-xs text-ink-500">{t('hayak_sla')}</Td>
+                  <Td><Badge tone="info" dot>{t('sent_to_hayak')}</Badge></Td>
+                </tr>
+              ))}
+            </Table>
+            {cases.data?.length === 0 && <div className="p-8 text-center text-sm text-ink-400">{t('empty')}</div>}
+          </Card>
+          <Card>
+            <div className="border-b border-ink-100 px-5 py-3.5 font-semibold">{t('reminders_handover')}</div>
+            <Table head={[t('time'), t('type'), t('reason'), t('reference'), t('sent_to'), t('accepted_at')]}>
+              {(alerts.data || []).map((a) => (
+                <tr key={a.id}>
+                  <Td className="num">{fmtTime(a.sent_at, lang)}</Td>
+                  <Td>{a.kind === 'order' ? <span className="inline-flex items-center gap-1"><ChefHat className="size-3.5" />{t('food_order')}</span> : <span className="inline-flex items-center gap-1"><Hand className="size-3.5" />{t('waiter_call')}</span>}</Td>
+                  <Td><Badge tone={a.reason === 'handover' ? 'info' : 'neutral'}>{t(`reason_${a.reason}`)}</Badge></Td>
+                  <Td className="num">{ref.get(a.ref_id) || '—'}</Td>
+                  <Td>{a.profiles?.full_name}</Td>
+                  <Td className="num">{a.accepted_at ? fmtTime(a.accepted_at, lang) : '—'}</Td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        </div>
       )}
 
       {tab === 'checkins' && <Checkins lounges={lounges.data || []} />}
@@ -150,7 +165,7 @@ function Checkins({ lounges }: { lounges: any[] }) {
   const save = async () => { const { error } = await supabase.rpc('checkin_guest', { p_client: add.client, p_lounge: add.lounge, p_flight: add.flight || '' }); if (error) return toast.error(t(errKey(error))); toast.success(t('checked_in')); setAdd(null) }
   return (
     <Card>
-      <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3.5"><div className="flex items-center gap-2 text-sm text-ink-500"><Users className="size-4" />{t('checkins_hint')}</div>
+      <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3.5"><div className="flex items-center gap-2 text-sm text-ink-500"><Users className="size-4" />{t('checkins_hint')} <Badge tone="warning">{t('demo_only')}</Badge></div>
         <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdd({ client: clients.data?.[0]?.id, lounge: lounges[0]?.id, flight: '' })}>{t('check_in_guest')}</Button></div>
       <Table head={[t('guest'), 'FR', t('phone'), t('lounge'), t('flight'), t('checked_in'), t('status'), '']}>
         {(ci.data || []).filter((c) => lounges.some((l) => l.id === c.lounge_id)).map((c) => (
@@ -176,5 +191,3 @@ function Checkins({ lounges }: { lounges: any[] }) {
     </Card>
   )
 }
-// keep the icon import used
-void BellRing

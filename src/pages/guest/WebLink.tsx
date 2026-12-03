@@ -57,7 +57,7 @@ export default function WebLink() {
     setBusy(true)
     const { data, error } = await supabase.rpc('wl_request_otp', { p_code: code, p_phone: phone })
     setBusy(false)
-    if (error) { haptic(80); return toast.error(t(errKey(error))) }
+    if (error) { const k = errKey(error); if (k === 'err_GUEST_NOT_FOUND' || k === 'err_not_checked_in') { setStep('blocked'); return } haptic(80); return toast.error(t(k)) }
     const d = data as any
     setContacts(d.contacts); setDemo(d.demo_code); setOtp(['', '', '', ''])
     if (d.contacts.length > 1) setStep('pick')
@@ -69,12 +69,13 @@ export default function WebLink() {
     setBusy(false)
     if (error) {
       const k = errKey(error)
-      if (k === 'err_not_checked_in') { setStep('blocked'); return }
+      if (k === 'err_not_checked_in' || k === 'err_GUEST_NOT_FOUND') { setStep('blocked'); return }
       haptic(80); toast.error(t(k)); setOtp(['', '', '', '']); boxes.current[0]?.focus(); return
     }
     const tk = (data as any).token
     try { localStorage.setItem(storeKey, tk) } catch { /* ignore */ }
     setToken(tk); haptic(30); setStep('app')
+    const fn = (data as any).first_name; if (fn) toast.success(`${t('hello')} ${fn} 👋`)
   }
   const setDigit = (i: number, v: string) => {
     const d = v.replace(/\D/g, '').slice(-1)

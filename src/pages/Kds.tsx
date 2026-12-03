@@ -89,7 +89,7 @@ export default function Kds() {
 
       {pending.length > 0 && (
         <div className="border-b border-copper-500/30 bg-copper-800/30 px-4 py-3">
-          <div className="mb-2 text-sm font-medium text-copper-300">{t('kds_pending')} ({pending.length})</div>
+          <div className="mb-2 text-sm font-medium text-copper-300">{t('kds_pending_banner')} ({pending.length})</div>
           <div className="flex gap-3 overflow-x-auto no-scrollbar">
             {pending.map((o) => (
               <div key={o.id} className="flex shrink-0 items-center gap-4 rounded-2xl bg-ink-800 px-4 py-3 animate-[var(--animate-pulse-ring)]">

@@ -32,12 +32,13 @@ function Events() {
   const ev = useQuery<any[]>(() => supabase.from('integration_events').select('*').order('id', { ascending: false }).limit(60))
   const crm = useQuery<any[]>(() => supabase.from('crm_records').select('*').order('updated_at', { ascending: false }).limit(40))
   const st = useQuery<any>(() => supabase.from('settings').select('integration_down').eq('id', 1).single())
+  const key = useQuery<any>(() => supabase.rpc('integration_key_info'))
   useRealtime(['integration_events'], () => { ev.refetch(); crm.refetch() }, 'ie')
   const down = !!st.data?.integration_down
   const pending = (ev.data || []).filter((e) => !e.delivered_at).length
   const dups = (ev.data || []).reduce((s, e) => s + e.duplicates, 0)
   const ignored = (crm.data || []).reduce((s, c) => s + c.ignored_events, 0)
-  const act = async (fn: string, args: any, ok: string) => { const { data, error } = await supabase.rpc(fn, args); if (error) toast.error(t(errKey(error))); else { toast.success(`${ok}${typeof data === 'string' ? ` — ${data}` : typeof data === 'number' ? ` (${data})` : ''}`); ev.refetch(); crm.refetch(); st.refetch() } }
+  const act = async (fn: string, args: any, ok: string) => { const { data, error } = await supabase.rpc(fn, args); if (error) toast.error(t(errKey(error))); else { toast.success(`${ok}${typeof data === 'string' ? ` — ${data}` : typeof data === 'number' ? ` (${data})` : ''}`); ev.refetch(); crm.refetch(); st.refetch(); key.refetch() } }
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -46,6 +47,12 @@ function Events() {
         <Stat label={t('duplicates_blocked')} value={dups + ignored} icon={<ShieldCheck className="size-5" />} tone="dark" />
         <Stat label={t('crm_records')} value={crm.data?.length || 0} icon={<Database className="size-5" />} />
       </div>
+      <Card className="flex flex-wrap items-center gap-3 border-success-600/30 bg-success-100/40 p-4">
+        <ShieldCheck className="size-5 text-success-600" />
+        <div className="me-auto text-sm"><b>{t('foodics_retired')}</b> — {t('foodics_retired_hint')}</div>
+        <Badge tone="dark">HMAC-SHA256 · {t('key_version')} v{key.data?.active_version ?? '—'}</Badge>
+        {profile?.role === 'admin' && <Button size="sm" variant="outline" icon={<RotateCcw className="size-4" />} onClick={() => act('rotate_integration_key', {}, t('key_rotated'))}>{t('rotate_key')}</Button>}
+      </Card>
       <Card className="flex flex-wrap items-center gap-3 p-4">
         <div className="me-auto text-sm text-ink-500">{t('events_hint')}</div>
         {profile?.role === 'admin' && <label className="flex items-center gap-2 text-sm"><Toggle checked={down} onChange={(v) => act('set_integration_down', { p_down: v }, v ? t('endpoint_down_sim') : t('endpoint_restored'))} />{t('simulate_outage')}</label>}
@@ -54,12 +61,13 @@ function Events() {
       <div className="grid gap-5 xl:grid-cols-[1.3fr_1fr]">
         <Card>
           <div className="border-b border-ink-100 px-5 py-3.5 font-semibold">{t('pushed_events')}</div>
-          <Table head={['#', t('time'), t('entity'), t('event'), t('reference'), t('delivery'), '']}>
+          <Table head={['#', t('time'), t('entity'), t('event'), t('reference'), t('signature'), t('delivery'), '']}>
             {(ev.data || []).map((e) => (
               <tr key={e.id}>
                 <Td className="text-ink-400 num">{e.id}</Td><Td className="num">{fmtTime(e.created_at, lang)}</Td>
                 <Td><Badge tone={e.entity === 'order' ? 'info' : e.entity === 'waiter_request' ? 'copper' : 'danger'}>{t(`ent_${e.entity}`)}</Badge></Td>
                 <Td className="font-mono text-xs">{e.status}</Td><Td className="num">{e.payload?.reference}</Td>
+                <Td className="font-mono text-[10px] text-ink-400" >{e.signature ? `v${e.key_version} · ${e.signature.slice(0, 10)}…` : '—'}{e.last_error === 'signature_invalid' && <Badge tone="danger" className="ms-1">✗</Badge>}</Td>
                 <Td>{e.delivered_at ? <Badge tone="success">✓ {e.attempts > 1 ? `${e.attempts}×` : ''}</Badge> : <Badge tone="warning" dot>{t('retrying')} · {e.attempts}</Badge>}{e.duplicates > 0 && <Badge className="ms-1">dup {e.duplicates}</Badge>}</Td>
                 <Td>{e.delivered_at && <button onClick={() => act('replay_event', { p_event: e.id }, t('replayed'))} className="text-xs text-copper-700 hover:underline">{t('replay')}</button>}</Td>
               </tr>
@@ -68,11 +76,12 @@ function Events() {
         </Card>
         <Card>
           <div className="border-b border-ink-100 px-5 py-3.5 font-semibold">{t('crm_side')}</div>
-          <Table head={[t('reference'), t('crm_entity'), t('status'), t('applied'), t('ignored')]}>
+          <Table head={[t('reference'), t('crm_entity'), t('status'), t('lines'), t('applied'), t('ignored')]}>
             {(crm.data || []).map((c) => (
               <tr key={c.entity_id}>
                 <Td className="num">{c.reference}</Td><Td className="text-xs text-ink-500">{c.crm_entity}</Td>
                 <Td><Badge tone={c.crm_status === 'Cancelled' ? 'danger' : c.crm_status === 'Completed' ? 'success' : 'info'}>{c.crm_status}</Badge></Td>
+                <Td className="text-xs num">{c.lines ? `${c.lines.length} ntw_fooditem` : '—'}</Td>
                 <Td className="num">{c.applied_events}</Td><Td className={cx('num', c.ignored_events > 0 && 'font-semibold text-copper-700')}>{c.ignored_events}</Td>
               </tr>
             ))}
@@ -93,6 +102,24 @@ const ENDPOINTS = [
   { key: 'query', label: 'Reconciliation · orders by lounge/status/date', fn: 'api_orders_query', args: (v: any) => ({ p_lounge: v.lounge, p_status: v.status || null }), needs: ['lounge'] },
 ] as const
 
+const CONTRACT: [string, string, string, string][] = [
+  ['Lounges', 'ALTANFEETHI reads', 'Lounge id ↔ CRM lounge (mapping table); printed in every NFC/QR link', 'table_info · api_catering_session'],
+  ['Tables', 'ALTANFEETHI reads', 'Table id → table name (EN/AR), zone and lounge', 'table_info · resolve_table (Foodics ids mapped)'],
+  ['Menu: categories, products, modifiers', 'ALTANFEETHI reads', 'Names EN/AR, decimal prices, calories, prep time, description, allergens, images, tags (cached 60 s)', 'api_categories · api_food_items'],
+  ['Stock and availability', 'ALTANFEETHI reads', 'In / out of stock, inactive, deleted, per lounge', 'wl_menu (hidden items) · check_lounge_lines (ITEM_UNAVAILABLE)'],
+  ['Create order', 'ALTANFEETHI writes', 'Dine-in order: lounge, table, items, modifiers, quantities, notes, guest contact → id + reference', 'api_create_food_order → CRM booking + ntw_fooditem lines'],
+  ['Waiter request', 'ALTANFEETHI writes', 'Request for a table with guest contact → id + reference; cancel', 'wl_call_waiter · wl_cancel_waiter · api_waiter_tracker'],
+  ['Order and waiter-request events', 'New solution pushes', 'Order: created, accepted, in progress, ready, delivered, closed, cancelled · Waiter request: accepted, on the way, completed, cancelled', 'integration_events (signed, once only) → CRM → guest notification'],
+  ['Menu-change event', 'New solution pushes', 'Menu or stock changed → clear the cached menu', 'trg_menu_changed → event "menu:changed"'],
+  ['Order query', 'ALTANFEETHI reads', 'Orders by lounge, status, date (reconciliation)', 'api_orders_query'],
+  ['Reporting feed', 'New solution provides', 'Orders and waiter requests for the data warehouse', 'run_reporting_feed → dw_catering_requests (every 15 min)'],
+  ['Guest verification for waiters', 'New solution calls ALTANFEETHI', 'Membership QR or FR number → verified contact', 'verify_guest'],
+  ['Security and operations', 'Both', 'Credentials, authenticated events, logging, monitoring, CI/CD', 'HMAC-SHA256 signed events, rotatable keys, audit log'],
+  ['Terminals, zones, tables', 'Master in the new solution', 'Create, update, deactivate / delete with rules; one table id for NFC/QR; admin per terminal', 'Catering Portal → الصالات والطاولات'],
+  ['Waiters and shifts', 'Inside the new solution', 'Waiters assigned to zones per shift; only waiters on an active shift receive requests', 'Catering Portal → النُدُل والورديات'],
+  ['New-request notifications', 'New solution + ALTANFEETHI', 'Kitchen display and on-shift zone waiters; escalations to HAYAK; guest confirmation (web link: page only)', 'route_request · escalate_to_hayak · guest_notify'],
+]
+
 function ApiContract() {
   const { t, pick } = useI18n()
   const lounges = useQuery<any[]>(() => supabase.from('lounges').select('id, name_ar, name_en'))
@@ -108,6 +135,13 @@ function ApiContract() {
     setOut(JSON.stringify(error ? { error: error.message } : data, null, 2))
   }
   return (
+    <div className="space-y-5">
+    <Card>
+      <div className="border-b border-ink-100 px-5 py-3.5 font-semibold">{t('contract_15')}</div>
+      <Table head={['#', t('interface'), t('direction'), t('carries'), t('served_by')]}>
+        {CONTRACT.map((c, i) => <tr key={i}><Td className="text-ink-400 num">{i + 1}</Td><Td className="font-medium">{c[0]}</Td><Td className="text-xs">{c[1]}</Td><Td className="text-xs text-ink-600">{c[2]}</Td><Td className="font-mono text-[11px] text-copper-700">{c[3]}</Td></tr>)}
+      </Table>
+    </Card>
     <div className="grid gap-5 xl:grid-cols-[360px_1fr]">
       <Card className="space-y-4 p-5">
         <div className="text-sm text-ink-500">{t('api_contract_hint')}</div>
@@ -124,6 +158,7 @@ function ApiContract() {
         <pre dir="ltr" className="max-h-[560px] overflow-auto bg-ink-950 p-4 text-left font-mono text-[12px] leading-relaxed text-copper-200 scroll-thin">{out || '// …'}</pre>
       </Card>
     </div>
+    </div>
   )
 }
 
@@ -135,7 +170,7 @@ function Mapping() {
     <Card>
       <div className="flex flex-wrap items-center gap-3 border-b border-ink-100 p-4">
         <ArrowLeftRight className="size-5 text-copper-600" /><div className="me-auto text-sm text-ink-500">{t('mapping_hint')}</div>
-        <Tabs value={ent} onChange={setEnt} items={['lounge', 'table', 'product', 'order'].map((x) => ({ value: x, label: t(`ent_${x}`) }))} />
+        <Tabs value={ent} onChange={setEnt} items={['lounge', 'table', 'product', 'order', 'waiter_request'].map((x) => ({ value: x, label: t(`ent_${x}`) }))} />
       </div>
       <Table head={['Foodics ID', '→', t('new_id'), t('date'), '']}>
         {(m.data || []).map((x) => (
@@ -148,27 +183,32 @@ function Mapping() {
 }
 
 function Reports() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const runs = useQuery<any[]>(() => supabase.from('dw_feed_runs').select('*').order('id', { ascending: false }).limit(8))
+  const rows = useQuery<any[]>(() => supabase.from('dw_catering_requests').select('*').order('created_at', { ascending: false }).limit(200))
   const [busy, setBusy] = useState(false)
-  const csv = (rows: any[]) => { if (!rows.length) return ''; const h = Object.keys(rows[0]); return [h.join(','), ...rows.map((r) => h.map((k) => JSON.stringify(r[k] ?? '')).join(','))].join('\n') }
-  const dl = (name: string, body: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + body], { type: 'text/csv' })); a.download = name; a.click() }
-  const run = async () => {
-    setBusy(true)
-    const o = await supabase.from('orders').select('id, number, status, source, table_label, lounge_id, zone_id, client_id, total, rating, created_at, accepted_at, ready_at, served_at, escalated_at, foodics_id').not('lounge_id', 'is', null).order('created_at')
-    const w = await supabase.from('waiter_requests').select('id, number, status, source, lounge_id, zone_id, table_id, client_id, routed_to, created_at, accepted_at, on_the_way_at, completed_at, cancelled_at, reminded_at, escalated_at').order('created_at')
-    setBusy(false)
-    dl(`catering_orders_${new Date().toISOString().slice(0, 10)}.csv`, csv(o.data || []))
-    dl(`waiter_requests_${new Date().toISOString().slice(0, 10)}.csv`, csv(w.data || []))
-    toast.success(`${t('feed_exported')}: ${(o.data || []).length} + ${(w.data || []).length}`)
-  }
+  const run = async () => { setBusy(true); const { data, error } = await supabase.rpc('run_reporting_feed', { p_trigger: 'manual' }); setBusy(false); if (error) return toast.error(t(errKey(error))); toast.success(`${t('feed_exported')}: ${data}`); runs.refetch(); rows.refetch() }
+  const csv = () => { const r = rows.data || []; if (!r.length) return; const h = Object.keys(r[0]); const body = [h.join(','), ...r.map((x) => h.map((k) => JSON.stringify(x[k] ?? '')).join(','))].join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + body], { type: 'text/csv' })); a.download = 'dw_catering_requests.csv'; a.click() }
+  const orders = (rows.data || []).filter((r) => r.kind === 'order').length, calls = (rows.data || []).filter((r) => r.kind === 'waiter_request').length
   return (
-    <Card className="p-6">
-      <div className="flex items-start gap-4">
-        <span className="grid size-12 place-items-center rounded-2xl bg-ink-900 text-copper-300"><Database className="size-6" /></span>
-        <div className="flex-1"><div className="font-semibold">{t('reporting_feed')}</div><div className="mt-1 text-sm text-ink-500">{t('reporting_hint')}</div></div>
-        <Button loading={busy} icon={<Download className="size-4" />} onClick={run}>{t('run_feed')}</Button>
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Stat label={t('dw_orders')} value={orders} icon={<Database className="size-5" />} />
+        <Stat label={t('dw_calls')} value={calls} icon={<Database className="size-5" />} tone="dark" />
+        <Stat label={t('last_run')} value={runs.data?.[0] ? fmtTime(runs.data[0].run_at, lang) : '—'} icon={<History className="size-5" />} sub={runs.data?.[0] ? `${runs.data[0].rows_loaded} · ${runs.data[0].trigger}` : ''} />
+        <Stat label={t('schedule')} value="15 min" icon={<RotateCcw className="size-5" />} tone="success" />
       </div>
-    </Card>
+      <Card className="flex flex-wrap items-center gap-3 p-4"><div className="me-auto text-sm text-ink-500">{t('reporting_hint')}</div>
+        <Button variant="outline" icon={<Download className="size-4" />} onClick={csv}>CSV</Button><Button loading={busy} icon={<Play className="size-4" />} onClick={run}>{t('run_feed')}</Button></Card>
+      <Card>
+        <Table head={[t('type'), t('reference'), t('terminal'), 'CRM', t('table'), t('status'), t('created'), t('delivered_at'), t('escalated'), 'Foodics']}>
+          {(rows.data || []).slice(0, 40).map((r) => (
+            <tr key={r.source_id}><Td><Badge tone={r.kind === 'order' ? 'info' : 'copper'}>{t(`ent_${r.kind}`)}</Badge></Td><Td className="num">{r.reference}</Td><Td className="text-xs">{r.terminal}</Td><Td className="text-xs num">{r.lounge_crm_id}</Td><Td>{r.table_label}</Td>
+              <Td className="font-mono text-xs">{r.status}</Td><Td className="text-xs num">{fmtDateTime(r.created_at, lang)}</Td><Td className="text-xs num">{r.delivered_at ? fmtTime(r.delivered_at, lang) : '—'}</Td><Td>{r.escalated ? '⚠️' : ''}</Td><Td className="text-[10px] text-ink-400">{r.foodics_id}</Td></tr>
+          ))}
+        </Table>
+      </Card>
+    </div>
   )
 }
 
@@ -176,7 +216,7 @@ function Audit() {
   const { t, lang } = useI18n()
   const [ent, setEnt] = useState('all')
   const a = useQuery<any[]>(() => {
-    let q = supabase.from('audit_log').select('id, action, entity, entity_id, details, created_at, profiles:actor(full_name)').in('entity', ['terminals', 'lounges', 'zones', 'dining_tables', 'shifts', 'shift_zones', 'profiles', 'terminal_admins', 'checkins', 'lounge_menu']).order('id', { ascending: false }).limit(80)
+    let q = supabase.from('audit_log').select('id, action, entity, entity_id, details, created_at, profiles:actor(full_name)').in('entity', ['terminals', 'lounges', 'zones', 'dining_tables', 'shifts', 'shift_zones', 'profiles', 'terminal_admins', 'checkins', 'lounge_menu', 'integration_keys']).order('id', { ascending: false }).limit(80)
     if (ent !== 'all') q = q.eq('entity', ent)
     return q
   }, [ent])

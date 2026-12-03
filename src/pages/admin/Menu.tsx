@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { Plus, Trash2, Pencil, BookOpen } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { Plus, Trash2, Pencil, BookOpen, Layers } from 'lucide-react'
+import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useAuth, isManager } from '../../lib/auth'
 import { useQuery } from '../../lib/hooks'
@@ -19,6 +19,7 @@ export default function MenuPage() {
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<any>(null)
   const [recipeFor, setRecipeFor] = useState<any>(null)
+  const [catMgr, setCatMgr] = useState(false)
   const cats = useQuery<any[]>(() => supabase.from('menu_categories').select('*').order('sort'))
   const items = useQuery<any[]>(() => supabase.from('menu_items').select('*, modifiers(*)').order('name_ar'))
   const cost = useQuery<any[]>(() => supabase.from('v_menu_costing').select('*'))
@@ -34,7 +35,7 @@ export default function MenuPage() {
   return (
     <div>
       <PageHeader title={t('nav_menu')} sub={`${(items.data || []).length} ${t('items')}`}
-        actions={canEdit && <Button icon={<Plus className="size-4" />} onClick={() => setEdit({ name_ar: '', name_en: '', price: 0, station: 'hot', prep_minutes: 15, available: true, category_id: cats.data?.[0]?.id, allergens: [] })}>{t('add_item')}</Button>} />
+        actions={canEdit && <><Button variant="outline" icon={<Layers className="size-4" />} onClick={() => setCatMgr(true)}>{t('categories')}</Button><Button icon={<Plus className="size-4" />} onClick={() => setEdit({ name_ar: '', name_en: '', price: 0, station: 'hot', prep_minutes: 15, available: true, category_id: cats.data?.[0]?.id, allergens: [] })}>{t('add_item')}</Button></>} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Tabs value={cat} onChange={setCat} items={[{ value: 'all', label: t('all') }, ...(cats.data || []).map((c) => ({ value: c.id, label: pick(c, 'name') }))]} />
         <SearchInput value={q} onChange={setQ} />
@@ -64,6 +65,7 @@ export default function MenuPage() {
         )}
       </Card>
       {edit && <ItemForm item={edit} cats={cats.data || []} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); items.refetch(); cost.refetch() }} />}
+      {catMgr && <CategoryManager cats={cats.data || []} onClose={() => setCatMgr(false)} onChanged={() => cats.refetch()} />}
       {recipeFor && <RecipeEditor item={recipeFor} onClose={() => { setRecipeFor(null); cost.refetch() }} />}
     </div>
   )
@@ -76,19 +78,19 @@ function ItemForm({ item, cats, onClose, onSaved }: { item: any; cats: any[]; on
   const [busy, setBusy] = useState(false)
   const save = async () => {
     setBusy(true)
-    const row = { category_id: f.category_id, name_ar: f.name_ar, name_en: f.name_en, desc_ar: f.desc_ar, desc_en: f.desc_en, price: +f.price, station: f.station, prep_minutes: +f.prep_minutes, available: f.available, featured: !!f.featured, image_url: f.image_url || null, allergens: f.allergens.split(',').map((s: string) => s.trim()).filter(Boolean) }
+    const row = { category_id: f.category_id, name_ar: f.name_ar, name_en: f.name_en, desc_ar: f.desc_ar, desc_en: f.desc_en, price: +f.price, station: f.station, prep_minutes: +f.prep_minutes, available: f.available, featured: !!f.featured, image_url: f.image_url || null, calories: f.calories === '' || f.calories == null ? null : +f.calories, allergens: String(f.allergens || '').split(',').map((s: string) => s.trim()).filter(Boolean), tags: String(f.tags || '').split(',').map((s: string) => s.trim()).filter(Boolean) }
     const res = item.id ? await supabase.from('menu_items').update(row).eq('id', item.id).select().single() : await supabase.from('menu_items').insert(row).select().single()
     if (res.error) { setBusy(false); return toast.error(res.error.message) }
     const id = res.data.id
     const keep = mods.filter((m) => m.id).map((m) => m.id)
     if (item.id) await supabase.from('modifiers').delete().eq('menu_item_id', id).not('id', 'in', `(${keep.length ? keep.join(',') : '00000000-0000-0000-0000-000000000000'})`)
     for (const m of mods) {
-      const r = { menu_item_id: id, name_ar: m.name_ar, name_en: m.name_en, price_delta: +m.price_delta || 0 }
+      const r = { menu_item_id: id, name_ar: m.name_ar, name_en: m.name_en, price_delta: +m.price_delta || 0, active: m.active !== false }
       if (m.id) await supabase.from('modifiers').update(r).eq('id', m.id); else if (m.name_ar) await supabase.from('modifiers').insert(r)
     }
     setBusy(false); toast.success(t('saved')); onSaved()
   }
-  const del = async () => { const { error } = await supabase.from('menu_items').delete().eq('id', item.id); if (error) toast.error(error.message); else onSaved() }
+  const del = async () => { const { error } = await supabase.from('menu_items').delete().eq('id', item.id); if (error) toast.error(/foreign key/.test(error.message) ? t('err_item_in_use') : error.message); else onSaved() }
   return (
     <Modal open onClose={onClose} title={item.id ? t('edit') : t('add_item')} wide
       footer={<>{item.id && <Button variant="ghost" className="me-auto text-danger-600" icon={<Trash2 className="size-4" />} onClick={del}>{t('delete')}</Button>}<Button variant="outline" onClick={onClose}>{t('cancel')}</Button><Button loading={busy} onClick={save}>{t('save')}</Button></>}>
@@ -101,7 +103,9 @@ function ItemForm({ item, cats, onClose, onSaved }: { item: any; cats: any[]; on
         <Field label={t('station')}><Select value={f.station} onChange={(e) => setF({ ...f, station: e.target.value })}>{STATIONS.map((s) => <option key={s} value={s}>{t(`station_${s}`)}</option>)}</Select></Field>
         <Field label={`${t('price')} (${t('sar')})`}><Input type="number" step="0.5" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
         <Field label={`${t('prep_time')} (${t('minutes')})`}><Input type="number" value={f.prep_minutes} onChange={(e) => setF({ ...f, prep_minutes: e.target.value })} /></Field>
-        <Field label={t('allergens')} hint="gluten, dairy, nuts…"><Input dir="ltr" value={f.allergens} onChange={(e) => setF({ ...f, allergens: e.target.value })} /></Field>
+        <Field label={t('allergens')} hint="gluten, dairy, nuts…"><Input dir="ltr" value={Array.isArray(f.allergens) ? f.allergens.join(', ') : f.allergens || ''} onChange={(e) => setF({ ...f, allergens: e.target.value })} /></Field>
+        <Field label={t('calories')}><Input type="number" value={f.calories ?? ''} onChange={(e) => setF({ ...f, calories: e.target.value })} /></Field>
+        <Field label={t('tags')} hint="spicy, vegan, chef…"><Input dir="ltr" value={Array.isArray(f.tags) ? f.tags.join(', ') : f.tags || ''} onChange={(e) => setF({ ...f, tags: e.target.value })} /></Field>
         <Field label="Image URL"><Input dir="ltr" value={f.image_url || ''} onChange={(e) => setF({ ...f, image_url: e.target.value })} placeholder="https://…" /></Field>
         <div className="flex items-center gap-6 sm:col-span-2">
           <label className="flex items-center gap-2 text-sm"><Toggle checked={f.available} onChange={(v) => setF({ ...f, available: v })} />{t('available')}</label>
@@ -112,10 +116,11 @@ function ItemForm({ item, cats, onClose, onSaved }: { item: any; cats: any[]; on
         <div className="mb-2 flex items-center justify-between"><h4 className="font-semibold">{t('modifiers')}</h4><Button size="sm" variant="outline" icon={<Plus className="size-4" />} onClick={() => setMods([...mods, { name_ar: '', name_en: '', price_delta: 0 }])}>{t('add')}</Button></div>
         <div className="space-y-2">
           {mods.map((m, i) => (
-            <div key={i} className="grid grid-cols-[1fr_1fr_110px_auto] gap-2">
+            <div key={i} className="grid grid-cols-[1fr_1fr_100px_auto_auto] items-center gap-2">
               <Input placeholder={t('name_ar')} value={m.name_ar} onChange={(e) => setMods(mods.map((x, j) => j === i ? { ...x, name_ar: e.target.value } : x))} />
               <Input dir="ltr" placeholder={t('name_en')} value={m.name_en} onChange={(e) => setMods(mods.map((x, j) => j === i ? { ...x, name_en: e.target.value } : x))} />
               <Input type="number" value={m.price_delta} onChange={(e) => setMods(mods.map((x, j) => j === i ? { ...x, price_delta: e.target.value } : x))} />
+              <Toggle checked={m.active !== false} onChange={(v) => setMods(mods.map((x, j) => j === i ? { ...x, active: v } : x))} />
               <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => setMods(mods.filter((_, j) => j !== i))} />
             </div>
           ))}
@@ -169,6 +174,40 @@ function RecipeEditor({ item, onClose }: { item: any; onClose: () => void }) {
           <Button icon={<Plus className="size-4" />} onClick={addLine}>{t('add_ingredient')}</Button>
         </div>
       )}
+    </Modal>
+  )
+}
+
+/** Caterer back office: create, update, delete and activate/deactivate categories. */
+function CategoryManager({ cats, onClose, onChanged }: { cats: any[]; onClose: () => void; onChanged: () => void }) {
+  const { t } = useI18n()
+  const [rows, setRows] = useState<any[]>(cats)
+  const [n, setN] = useState({ name_ar: '', name_en: '', icon: 'chef' })
+  const run = async (p: PromiseLike<{ error: any }>) => { const { error } = await p; if (error) toast.error(/foreign key/.test(error.message) ? t('err_category_in_use') : t(errKey(error))); else { toast.success(t('saved')); onChanged() } return !error }
+  return (
+    <Modal open onClose={onClose} title={t('categories')} wide>
+      <div className="space-y-2">
+        {rows.map((c, i) => (
+          <div key={c.id} className="grid grid-cols-[1fr_1fr_110px_70px_auto_auto] items-center gap-2">
+            <Input value={c.name_ar} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, name_ar: e.target.value } : x))} onBlur={() => run(supabase.from('menu_categories').update({ name_ar: c.name_ar }).eq('id', c.id))} />
+            <Input dir="ltr" value={c.name_en} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, name_en: e.target.value } : x))} onBlur={() => run(supabase.from('menu_categories').update({ name_en: c.name_en }).eq('id', c.id))} />
+            <Input dir="ltr" value={c.icon || ''} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, icon: e.target.value } : x))} onBlur={() => run(supabase.from('menu_categories').update({ icon: c.icon }).eq('id', c.id))} />
+            <Input type="number" value={c.sort} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, sort: +e.target.value } : x))} onBlur={() => run(supabase.from('menu_categories').update({ sort: c.sort }).eq('id', c.id))} />
+            <Toggle checked={c.active !== false} onChange={(v) => { setRows(rows.map((x, j) => j === i ? { ...x, active: v } : x)); run(supabase.from('menu_categories').update({ active: v }).eq('id', c.id)) }} />
+            <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={async () => { if (await run(supabase.from('menu_categories').delete().eq('id', c.id))) setRows(rows.filter((x) => x.id !== c.id)) }} />
+          </div>
+        ))}
+        <div className="grid grid-cols-[1fr_1fr_110px_auto] items-center gap-2 border-t border-ink-100 pt-3">
+          <Input placeholder={t('name_ar')} value={n.name_ar} onChange={(e) => setN({ ...n, name_ar: e.target.value })} />
+          <Input dir="ltr" placeholder={t('name_en')} value={n.name_en} onChange={(e) => setN({ ...n, name_en: e.target.value })} />
+          <Input dir="ltr" placeholder="icon" value={n.icon} onChange={(e) => setN({ ...n, icon: e.target.value })} />
+          <Button icon={<Plus className="size-4" />} disabled={!n.name_ar || !n.name_en} onClick={async () => {
+            const { data, error } = await supabase.from('menu_categories').insert({ ...n, sort: rows.length + 1 }).select().single()
+            if (error) return toast.error(t(errKey(error)))
+            setRows([...rows, data]); setN({ name_ar: '', name_en: '', icon: 'chef' }); onChanged()
+          }}>{t('add')}</Button>
+        </div>
+      </div>
     </Modal>
   )
 }

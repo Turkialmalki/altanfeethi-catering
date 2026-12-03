@@ -284,7 +284,7 @@ function VerifyGuest({ table, onClose, onVerified }: { table: { id: string; labe
   }
   return (
     <Sheet open={!!table} onClose={onClose} title={`${t('verify_guest')} · ${t('table')} ${table?.label || ''}`}>
-      <Segmented value={mode} onChange={(m) => { setMode(m); setErr(''); setValue('') }} items={[{ value: 'qr', label: <span className="inline-flex items-center gap-1.5"><ScanLine className="size-4" />{t('membership_qr')}</span> }, { value: 'fr', label: <span className="inline-flex items-center gap-1.5"><KeyRound className="size-4" />{t('fr_number')}</span> }]} />
+      <Segmented value={mode} onChange={(m) => { setMode(m); setErr(''); setValue('') }} items={[{ value: 'qr', label: <span className="inline-flex items-center gap-1.5"><ScanLine className="size-4" />{t('membership_qr')}</span> }, { value: 'fr', label: <span className="inline-flex items-center gap-1.5"><KeyRound className="size-4" />{t('membership_id')}</span> }]} />
       {mode === 'qr' ? (
         <div className="mt-4 space-y-3">
           <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-[24px] bg-ink-900">
@@ -313,8 +313,8 @@ function MyOrders({ pending }: { pending: QueuedOrder[] }) {
   const { profile } = useAuth()
   useNow(20000)
   const [invoiceFor, setInvoiceFor] = useState<any>(null)
-  const q = useQuery<any[]>(() => supabase.from('orders').select('id, number, status, table_label, total, created_at, clients(name), order_items(id, name_ar, name_en, qty, status)')
-    .or(`assigned_to.eq.${profile!.id},waiter_id.eq.${profile!.id}`).in('status', ['confirmed', 'preparing', 'ready', 'served']).order('created_at', { ascending: false }).limit(30))
+  const q = useQuery<any[]>(() => supabase.from('orders').select('id, number, status, table_label, total, created_at, lounge_id, clients(name), order_items(id, name_ar, name_en, qty, status)')
+    .or(`assigned_to.eq.${profile!.id},waiter_id.eq.${profile!.id}`).in('status', ['pending', 'confirmed', 'preparing', 'ready', 'served']).order('created_at', { ascending: false }).limit(30))
   useRealtime(['orders', 'order_items'], () => q.refetch(), 'waiter-mine')
   const call = async (fn: string, args: any) => { const { error } = await supabase.rpc(fn, args); if (error) toast.error(t(errKey(error))); else { haptic(); q.refetch() } }
   const sorted = useMemo(() => [...(q.data || [])].sort((a, b) => (a.status === 'ready' ? -1 : 0) - (b.status === 'ready' ? -1 : 0)), [q.data])
@@ -339,7 +339,7 @@ function MyOrders({ pending }: { pending: QueuedOrder[] }) {
           <div className="mt-3 flex items-center gap-2 border-t hairline p-3">
             <span className="me-auto ps-1 font-semibold num">{money(o.total, lang)}</span>
             {o.status === 'ready' && <Button size="sm" variant="success" icon={<CheckCheck className="size-4" />} onClick={() => call('set_order_status', { p_order: o.id, p_status: 'served' })}>{t('mark_delivered')}</Button>}
-            {o.status === 'served' && <Button size="sm" variant="dark" icon={<Receipt className="size-4" />} onClick={() => setInvoiceFor(o)}>{t('create_invoice')}</Button>}
+            {o.status === 'served' && !o.lounge_id && <Button size="sm" variant="dark" icon={<Receipt className="size-4" />} onClick={() => setInvoiceFor(o)}>{t('create_invoice')}</Button>}
           </div>
         </div>
       ))}

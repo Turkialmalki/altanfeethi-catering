@@ -7,18 +7,18 @@ import { useI18n } from '../../lib/i18n'
 import { useAuth } from '../../lib/auth'
 import { useQuery, useRealtime } from '../../lib/hooks'
 import { fmtDateTime } from '../../lib/format'
-import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, SkeletonRows, Tabs, Toggle, cx } from '../../components/ui'
+import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, SkeletonRows, Toggle, cx } from '../../components/ui'
 
-type Terminal = { id: string; code: string; name_ar: string; name_en: string; active: boolean }
+type Terminal = { id: string; code: string; name_ar: string; name_en: string; active: boolean; crm_lounge_id: string | null }
 type Lounge = { id: string; terminal_id: string; code: string; name_ar: string; name_en: string; crm_lounge_id: string | null; provider: 'new' | 'foodics'; active: boolean }
 type Zone = { id: string; lounge_id: string; name_ar: string; name_en: string; sort: number }
-type DTable = { id: string; zone_id: string; label: string; seats: number; code: string; code_issued_at: string; foodics_id: string | null; active: boolean }
+type DTable = { id: string; zone_id: string; label: string; name_ar: string | null; name_en: string | null; seats: number; code: string; code_issued_at: string; foodics_id: string | null; active: boolean }
 
 /** Catering Portal — the new solution is the master for terminals, zones and tables. Scoped to the admin's terminals. */
 export default function Lounges() {
   const { t, pick } = useI18n()
   const { profile } = useAuth()
-  const [tab, setTab] = useState<'structure' | 'stock'>('structure')
+  const tab = 'structure' as const
   const terms = useQuery<Terminal[]>(() => supabase.from('terminals').select('*').order('code'))
   const lounges = useQuery<Lounge[]>(() => supabase.from('lounges').select('*').order('code'))
   const zones = useQuery<Zone[]>(() => supabase.from('zones').select('*').order('sort'))
@@ -40,7 +40,7 @@ export default function Lounges() {
   return (
     <div>
       <PageHeader title={t('nav_lounges')} sub={profile?.role === 'manager' ? t('scope_terminal_hint') : t('lounges_sub')}
-        actions={<Tabs value={tab} onChange={setTab} items={[{ value: 'structure', label: t('structure') }, { value: 'stock', label: t('lounge_menu_stock') }]} />} />
+        />
       {terms.loading ? <Card><SkeletonRows /></Card> : (
         <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
           <div className="space-y-2">
@@ -60,33 +60,16 @@ export default function Lounges() {
               <Card className="flex flex-wrap items-center gap-3 p-5">
                 <div className="me-auto">
                   <div className="text-lg font-semibold">{pick(term, 'name')}</div>
-                  <div className="text-sm text-ink-500">{term.code} · {(lounges.data || []).filter((l) => l.terminal_id === term.id).length} {t('lounges_n')}</div>
+                  <div className="text-sm text-ink-500">{term.code} · {t('crm_lounge_id')}: <span className="num">{(term as any).crm_lounge_id || '—'}</span> · {term.active ? <Badge tone="success" dot>{t('active')}</Badge> : <Badge>{t('inactive')}</Badge>}</div>
                 </div>
                 <Button size="sm" variant="outline" icon={<Pencil className="size-4" />} onClick={() => setEdit({ kind: 'terminal', row: term })}>{t('edit')}</Button>
                 <Button size="sm" variant={term.active ? 'outline' : 'success'} icon={<Power className="size-4" />} onClick={() => run(supabase.from('terminals').update({ active: !term.active }).eq('id', term.id), t('saved'))}>{term.active ? t('deactivate') : t('activate')}</Button>
                 <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => toast.error(t('err_terminal_deactivate_only'))}>{t('delete')}</Button>
-                <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setEdit({ kind: 'lounge', parent: term.id })}>{t('new_lounge')}</Button>
+                <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setEdit({ kind: 'zone', parent: (lounges.data || []).find((l) => l.terminal_id === term.id)?.id })}>{t('new_zone')}</Button>
               </Card>
 
               {(lounges.data || []).filter((l) => l.terminal_id === term.id).map((l) => (
                 <Card key={l.id} className="overflow-hidden">
-                  <div className="hero-dark flex flex-wrap items-center gap-3 px-5 py-4 text-white">
-                    <MapPin className="size-5 text-copper-400" />
-                    <div className="me-auto">
-                      <div className="font-semibold">{pick(l, 'name')}</div>
-                      <div className="text-xs text-white/55">{l.code} · CRM <span className="num">{l.crm_lounge_id || '—'}</span></div>
-                    </div>
-                    <div className="flex items-center gap-2 rounded-full bg-white/10 p-1 text-xs">
-                      {(['new', 'foodics'] as const).map((p) => (
-                        <button key={p} onClick={() => l.provider !== p && run(supabase.rpc('set_lounge_provider', { p_lounge: l.id, p_provider: p }), p === 'new' ? t('cutover_new_done') : t('cutover_back_done'))}
-                          className={cx('rounded-full px-3 py-1.5 font-medium transition', l.provider === p ? (p === 'new' ? 'bg-success-600' : 'bg-warning-600') : 'text-white/60')}>
-                          {p === 'new' ? t('provider_new') : 'Foodics'}
-                        </button>
-                      ))}
-                    </div>
-                    <button onClick={() => setEdit({ kind: 'lounge', row: l, parent: term.id })} className="glass grid size-8 place-items-center rounded-full"><Pencil className="size-3.5" /></button>
-                    <button onClick={() => setEdit({ kind: 'zone', parent: l.id })} className="glass inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs"><Plus className="size-3.5" />{t('new_zone')}</button>
-                  </div>
                   <div className="divide-y divide-ink-100">
                     {(zones.data || []).filter((z) => z.lounge_id === l.id).map((z) => {
                       const zt = (tables.data || []).filter((x) => x.zone_id === z.id)
@@ -103,6 +86,7 @@ export default function Lounges() {
                             {zt.map((x) => (
                               <button key={x.id} onClick={() => setQr(x)} className={cx('group rounded-2xl border p-3 text-start transition hover:border-copper-400 hover:shadow-[var(--shadow-card)]', x.active ? 'border-ink-100 bg-blush-50' : 'border-dashed border-ink-200 bg-white opacity-60')}>
                                 <div className="flex items-center justify-between"><span className="text-xl font-bold">{x.label}</span><QrCode className="size-4 text-ink-400 group-hover:text-copper-600" /></div>
+                                <div className="truncate text-xs text-ink-600">{pick(x, 'name')}</div>
                                 <div className="mt-1 flex items-center gap-1 text-xs text-ink-500"><Armchair className="size-3" /><span className="num">{x.seats}</span> · <span className="font-mono">{x.code}</span></div>
                                 {x.foodics_id && <div className="mt-1 truncate text-[10px] text-ink-400">Foodics {x.foodics_id}</div>}
                               </button>
@@ -118,7 +102,6 @@ export default function Lounges() {
               ))}
             </div>
           )}
-          {term && tab === 'stock' && <LoungeStock lounges={(lounges.data || []).filter((l) => l.terminal_id === term.id)} />}
         </div>
       )}
       <EditModal edit={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); refetch() }} />
@@ -138,8 +121,8 @@ function EditModal({ edit, onClose, onSaved }: { edit: { kind: 'terminal' | 'lou
     setBusy(true)
     const table = { terminal: 'terminals', lounge: 'lounges', zone: 'zones', table: 'dining_tables' }[edit.kind]
     const pick = (keys: string[]) => Object.fromEntries(keys.filter((k) => f[k] !== undefined).map((k) => [k, f[k] === '' ? null : f[k]]))
-    const body: any = edit.kind === 'terminal' ? pick(['code', 'name_ar', 'name_en']) : edit.kind === 'lounge' ? { ...pick(['code', 'name_ar', 'name_en', 'crm_lounge_id']), terminal_id: edit.parent }
-      : edit.kind === 'zone' ? { ...pick(['name_ar', 'name_en', 'sort']), lounge_id: edit.parent } : { ...pick(['label', 'seats', 'active']), zone_id: f.zone_id || edit.parent }
+    const body: any = edit.kind === 'terminal' ? pick(['code', 'name_ar', 'name_en', 'crm_lounge_id']) : edit.kind === 'lounge' ? { ...pick(['code', 'name_ar', 'name_en', 'crm_lounge_id']), terminal_id: edit.parent }
+      : edit.kind === 'zone' ? { ...pick(['name_ar', 'name_en', 'sort']), lounge_id: edit.parent } : { ...pick(['label', 'name_ar', 'name_en', 'seats', 'active']), zone_id: f.zone_id || edit.parent }
     const { error } = edit.row ? await supabase.from(table).update(body).eq('id', edit.row.id) : await supabase.from(table).insert(body)
     setBusy(false)
     if (error) return toast.error(t(errKey(error)))
@@ -150,12 +133,12 @@ function EditModal({ edit, onClose, onSaved }: { edit: { kind: 'terminal' | 'lou
     <Modal open onClose={onClose} title={`${edit.row ? t('edit') : t('add')} · ${t(`ent_${edit.kind}`)}`} footer={<Button loading={busy} onClick={save}>{t('save')}</Button>}>
       <div className="grid gap-4 sm:grid-cols-2">
         {edit.kind === 'table' ? <>
-          {I('label', t('table_label'))}{I('seats', t('seats'), 'number')}
+          {I('label', t('table_label'))}{I('seats', t('seats'), 'number')}{I('name_ar', t('name_ar'))}{I('name_en', t('name_en'))}
           <div className="flex items-center gap-3 sm:col-span-2"><Toggle checked={f.active !== false} onChange={(v) => setF({ ...f, active: v })} /><span className="text-sm">{t('active')}</span></div>
           {!edit.row && <div className="rounded-xl bg-blush-50 p-3 text-xs text-ink-600 sm:col-span-2">{t('table_code_auto')}</div>}
         </> : <>
           {edit.kind !== 'zone' && I('code', t('code'))}
-          {edit.kind === 'lounge' && I('crm_lounge_id', t('crm_lounge_id'))}
+          {(edit.kind === 'lounge' || edit.kind === 'terminal') && I('crm_lounge_id', t('crm_lounge_id'))}
           {I('name_ar', t('name_ar'))}{I('name_en', t('name_en'))}
           {edit.kind === 'zone' && I('sort', t('sort'), 'number')}
         </>}
@@ -201,7 +184,7 @@ function TableModal({ table, zone, onClose, onChanged, onEdit }: { table: DTable
 }
 
 /** Caterer back office: activate/deactivate items and set stock per lounge (null = not counted per lounge). */
-function LoungeStock({ lounges }: { lounges: Lounge[] }) {
+export function LoungeStock({ lounges }: { lounges: Lounge[] }) {
   const { t, pick } = useI18n()
   const [lid, setLid] = useState<string>('')
   const l = lounges.find((x) => x.id === lid) || lounges[0]
