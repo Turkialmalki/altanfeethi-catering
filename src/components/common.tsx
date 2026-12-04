@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Globe, Check, Utensils, Salad, Flame, Fish, CakeSlice, Coffee, ChefHat } from 'lucide-react'
+import { Bell, BellRing, Share, Globe, Check, Utensils, Salad, Flame, Fish, CakeSlice, Coffee, ChefHat } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useI18n } from '../lib/i18n'
@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 import { useQuery, useRealtime, beep } from '../lib/hooks'
 import { fmtDateTime } from '../lib/format'
 import { cx } from './ui'
+import { enablePush, pushPermission, needsInstall, syncPush } from '../lib/push'
 
 export function Logo({ light = true, className }: { light?: boolean; className?: string }) {
   return <img src={light ? '/brand/logo-light.svg' : '/brand/logo-dark.svg'} alt="Altanfeethi" className={cx('h-10 w-auto', className)} />
@@ -51,6 +52,17 @@ export function NotificationsBell({ dark }: { dark?: boolean }) {
     document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h)
   }, [])
   const unread = (q.data || []).filter((n) => !n.read).length
+  const [perm, setPerm] = useState(pushPermission())
+  useEffect(() => { if (profile?.id) syncPush() }, [profile?.id])
+  const turnOn = async () => {
+    try {
+      const r = await enablePush()
+      if (r === 'install') return toast.info(t('push_install_hint'))
+      if (r === 'unsupported') return toast.info(t('push_unsupported'))
+      setPerm(pushPermission())
+      if (r === 'granted') toast.success(t('push_on')); else toast.warning(t('push_denied'))
+    } catch { toast.error(t('push_failed')) }
+  }
   const markAll = async () => { await supabase.from('notifications').update({ read: true }).eq('profile_id', profile!.id).eq('read', false); q.refetch() }
   return (
     <div className="relative" ref={ref}>
@@ -60,11 +72,18 @@ export function NotificationsBell({ dark }: { dark?: boolean }) {
         {unread > 0 && <span className="absolute -top-1 -end-1 grid min-w-5 h-5 place-items-center rounded-full bg-copper-500 px-1 text-[10px] font-bold text-white num animate-[var(--animate-pulse-ring)]">{unread}</span>}
       </button>
       {open && (
-        <div className="absolute end-0 top-11 z-50 w-80 overflow-hidden rounded-2xl border border-ink-100 bg-white text-ink-900 shadow-[var(--shadow-pop)] animate-[var(--animate-fade-up)]">
+        <div className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-2xl sm:absolute sm:inset-x-auto sm:end-0 sm:top-11 sm:w-80 border border-ink-100 bg-white text-ink-900 shadow-[var(--shadow-pop)] animate-[var(--animate-fade-up)]">
           <div className="flex items-center justify-between border-b border-ink-100 px-4 py-3">
             <span className="text-sm font-semibold">{t('notifications')}</span>
             {unread > 0 && <button onClick={markAll} className="inline-flex items-center gap-1 text-xs text-copper-700 hover:underline"><Check className="size-3.5" />{t('mark_all_read')}</button>}
           </div>
+          {perm !== 'granted' && (
+            <button onClick={turnOn} className="flex w-full items-center gap-3 border-b border-ink-100 bg-gradient-to-l from-blush-100 to-white px-4 py-3 text-start">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl brand-gradient text-white">{needsInstall() ? <Share className="size-4" /> : <BellRing className="size-4" />}</span>
+              <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold">{t('push_enable')}</span>
+                <span className="block text-[11px] text-ink-500">{needsInstall() ? t('push_install_hint') : perm === 'denied' ? t('push_denied') : t('push_enable_sub')}</span></span>
+            </button>
+          )}
           <div className="max-h-96 overflow-y-auto scroll-thin">
             {(q.data || []).length === 0 && <div className="p-6 text-center text-sm text-ink-400">{t('no_notifications')}</div>}
             {(q.data || []).map((n) => (

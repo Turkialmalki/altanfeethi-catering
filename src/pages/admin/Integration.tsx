@@ -11,16 +11,17 @@ import { Badge, Button, Card, Field, Input, PageHeader, Select, Stat, Table, Tab
 /** Integration with ALTANFEETHI: pushed events (idempotent, order-safe), CRM records, Foodics id mapping, API contract, reporting feed and audit. */
 export default function Integration() {
   const { t } = useI18n()
-  const [tab, setTab] = useState<'events' | 'api' | 'mapping' | 'reports' | 'audit'>('events')
+  const [tab, setTab] = useState<'events' | 'api' | 'mapping' | 'reports' | 'messages' | 'audit'>('events')
   return (
     <div>
       <PageHeader title={t('nav_integration')} sub={t('integration_sub')} actions={<Tabs value={tab} onChange={setTab} items={[
-        { value: 'events', label: t('pushed_events') }, { value: 'api', label: t('api_contract') }, { value: 'mapping', label: t('id_mapping') }, { value: 'reports', label: t('reporting_feed') }, { value: 'audit', label: t('audit_log') },
+        { value: 'events', label: t('pushed_events') }, { value: 'api', label: t('api_contract') }, { value: 'mapping', label: t('id_mapping') }, { value: 'reports', label: t('reporting_feed') }, { value: 'messages', label: t('sms_push') }, { value: 'audit', label: t('audit_log') },
       ]} />} />
       {tab === 'events' && <Events />}
       {tab === 'api' && <ApiContract />}
       {tab === 'mapping' && <Mapping />}
       {tab === 'reports' && <Reports />}
+      {tab === 'messages' && <Messages />}
       {tab === 'audit' && <Audit />}
     </div>
   )
@@ -238,5 +239,54 @@ function Audit() {
         ))}
       </Table>
     </Card>
+  )
+}
+
+/** SMS and device-notification log: what was sent to whom, through which provider, and the outcome. */
+function Messages() {
+  const { t, lang } = useI18n()
+  const sms = useQuery<any[]>(() => supabase.from('sms_outbox').select('*').order('id', { ascending: false }).limit(60))
+  const push = useQuery<any[]>(() => supabase.from('push_outbox').select('*').order('id', { ascending: false }).limit(60))
+  useRealtime(['sms_outbox'], () => sms.refetch(), 'sms')
+  const tone = (s: string) => (s === 'sent' ? 'success' : s === 'simulated' ? 'info' : s === 'failed' ? 'danger' : 'neutral') as any
+  const simulated = (sms.data || []).some((x) => x.provider === 'simulated')
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat label={t('sms_sent')} value={(sms.data || []).filter((x) => ['sent', 'simulated'].includes(x.status)).length} />
+        <Stat label={t('push_sent')} value={(push.data || []).reduce((a, x) => a + (x.devices || 0), 0)} />
+        <Stat label={t('failed')} value={[...(sms.data || []), ...(push.data || [])].filter((x) => x.status === 'failed').length} />
+      </div>
+      {simulated && <Card className="border-info-600/20 bg-info-100/50 p-4 text-sm text-info-600">{t('sms_simulated_hint')}</Card>}
+      <Card className="overflow-hidden">
+        <div className="border-b border-ink-100 px-5 py-3 font-semibold">SMS</div>
+        <Table head={[t('time'), t('mobile'), t('type'), t('message'), t('provider'), t('status')]}>
+          {(sms.data || []).map((x) => (
+            <tr key={x.id}>
+              <Td className="whitespace-nowrap text-xs">{fmtDateTime(x.created_at, lang)}</Td>
+              <Td><span dir="ltr" className="num">{x.phone}</span></Td>
+              <Td><Badge tone="neutral">{x.kind}</Badge></Td>
+              <Td className="max-w-md text-xs text-ink-600"><div className="line-clamp-2 whitespace-pre-line">{x.kind === 'otp' ? x.body.replace(/\d{4}/g, '••••') : x.body}</div></Td>
+              <Td className="text-xs">{x.provider || '—'}</Td>
+              <Td><Badge tone={tone(x.status)}>{x.status}</Badge>{x.error && <div className="mt-1 text-[11px] text-danger-600">{x.error}</div>}</Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+      <Card className="overflow-hidden">
+        <div className="border-b border-ink-100 px-5 py-3 font-semibold">{t('device_notifications')}</div>
+        <Table head={[t('time'), t('title'), t('message'), t('devices'), t('status')]}>
+          {(push.data || []).map((x) => (
+            <tr key={x.id}>
+              <Td className="whitespace-nowrap text-xs">{fmtDateTime(x.created_at, lang)}</Td>
+              <Td className="text-sm">{lang === 'en' ? x.title_en : x.title_ar}</Td>
+              <Td className="max-w-md text-xs text-ink-600">{lang === 'en' ? x.body_en : x.body_ar}</Td>
+              <Td className="num">{x.devices ?? '—'}</Td>
+              <Td><Badge tone={tone(x.status)}>{x.status}</Badge></Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+    </div>
   )
 }

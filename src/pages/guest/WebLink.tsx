@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { UtensilsCrossed, ShoppingBag, ReceiptText, Smartphone, UserRound, ChevronLeft, MapPin, ShieldCheck, Plane, QrCode, LogOut, MessageSquareText } from 'lucide-react'
+import { UtensilsCrossed, ShoppingBag, ReceiptText, Smartphone, UserRound, ChevronLeft, MapPin, ShieldCheck, Plane, QrCode, LogOut, MessageSquareText, BellRing, X } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useAuth } from '../../lib/auth'
@@ -9,6 +9,7 @@ import { haptic } from '../../lib/hooks'
 import { Emblem, LangToggle } from '../../components/common'
 import { Cta } from '../../components/ios'
 import { cx } from '../../components/ui'
+import { enablePush, pushPermission, needsInstall, syncPush } from '../../lib/push'
 import {
   useGuestMenu, useGuestState, MenuBrowser, CartView, OrderCard, WaiterCall, PlacedSheet, RateSheet, CartPill, ErrorState, submitOrder, mergeLine, lineTotal,
   type GLine, type GOrder,
@@ -99,14 +100,14 @@ export default function WebLink() {
   if (step === 'app' && token) return <GuestApp token={token} onExpired={() => { try { localStorage.removeItem(storeKey) } catch { /* ignore */ } setToken(null); setStep('welcome') }} />
 
   return (
-    <div className="min-h-full bg-ink-950 sm:py-6">
-      <div className="ios-bg relative mx-auto flex min-h-screen max-w-md flex-col sm:min-h-[calc(100vh-3rem)] sm:overflow-hidden sm:rounded-[2.6rem] sm:ring-[10px] sm:ring-ink-800">
-        <header className="flex items-center gap-2 px-5 pb-2 pt-[max(env(safe-area-inset-top),1rem)]">
+    <div className="ios-bg min-h-dvh">
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col md:max-w-lg md:justify-center md:py-10">
+        <header className="flex items-center gap-2 px-5 pb-2 pt-[max(env(safe-area-inset-top),1rem)] md:absolute md:inset-x-0 md:top-0 md:mx-auto md:max-w-5xl md:px-8">
           {['mobile', 'pick', 'otp'].includes(step) && <button onClick={() => setStep(step === 'otp' && contacts.length > 1 ? 'pick' : step === 'mobile' ? 'welcome' : 'mobile')} className="press grid size-9 place-items-center rounded-full bg-white shadow-sm"><ChevronLeft className="size-5 ltr:rotate-180" /></button>}
           <Emblem className="h-7" /><span className="text-[15px] font-semibold">{t('app_name')}</span>
           <span className="flex-1" /><LangToggle compact />
         </header>
-        <main className="flex flex-1 flex-col px-5 pb-8">
+        <main className="flex flex-1 flex-col px-5 pb-8 md:flex-none md:rounded-[32px] md:bg-white/60 md:p-8 md:shadow-[var(--shadow-card)] md:backdrop-blur-xl">
           {step === 'loading' && <div className="grid flex-1 place-items-center"><Emblem className="h-12 animate-pulse" /></div>}
 
           {step === 'error' && (
@@ -263,6 +264,7 @@ export function GuestApp({ token, onExpired, embedded }: { token: string; onExpi
           </div>
         </div>
       )}
+      <NotifyMeCard token={token} embedded={embedded} />
       <div key={tab} className="anim-slide">
         {tab === 'menu' && <MenuBrowser items={menu.items} cats={menu.cats} loading={menu.loading} error={menu.error} onRetry={menu.reload} onAdd={add} />}
         {tab === 'cart' && <CartView cart={cart} setCart={setCart} onSubmit={send} sending={sending} tableLabel={state ? `${state.label} · ${pick(state.zone, 'name')}` : ''} orderNote={note} setOrderNote={setNote} />}
@@ -277,7 +279,7 @@ export function GuestApp({ token, onExpired, embedded }: { token: string; onExpi
           </div>
         )}
       </div>
-      {tab === 'menu' && <CartPill count={count} total={total} onClick={() => setTab('cart')} />}
+      {tab === 'menu' && <CartPill count={count} total={total} onClick={() => setTab('cart')} className={embedded ? undefined : 'lg:hidden'} />}
       <PlacedSheet order={placed} onClose={() => { setPlaced(null); setTab('orders') }} />
       <RateSheet order={rate} onClose={() => setRate(null)} onSubmit={async (r, c) => {
         const { error } = await supabase.rpc('wl_rate_order', { p_token: token, p_order: rate!.id, p_rating: r, p_comment: c })
@@ -287,7 +289,7 @@ export function GuestApp({ token, onExpired, embedded }: { token: string; onExpi
   )
 
   const dock = (
-    <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md px-4 pb-[max(env(safe-area-inset-bottom),.9rem)] sm:absolute">
+    <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md px-4 pb-[max(env(safe-area-inset-bottom),.9rem)]">
       <div className="ios-dock relative flex rounded-[26px] p-1.5">
         {(['menu', 'cart', 'orders'] as GTab[]).map((k, i) => {
           const I = [UtensilsCrossed, ShoppingBag, ReceiptText][i]
@@ -304,17 +306,57 @@ export function GuestApp({ token, onExpired, embedded }: { token: string; onExpi
   )
 
   if (embedded) return <>{body}{dock}</>
+  const sideCart = tab === 'menu' && (
+    <aside className="hidden lg:block">
+      <div className="sticky top-4 max-h-[calc(100dvh-7.5rem)] overflow-y-auto rounded-[28px] bg-white/70 pt-4 shadow-[var(--shadow-card)] backdrop-blur-xl no-scrollbar">
+        <div className="px-5 pb-2 text-[20px] font-bold tracking-tight">{t('cart')}</div>
+        <CartView cart={cart} setCart={setCart} onSubmit={send} sending={sending} tableLabel={state ? `${state.label} · ${pick(state.zone, 'name')}` : ''} orderNote={note} setOrderNote={setNote} />
+      </div>
+    </aside>
+  )
   return (
-    <div className="min-h-full bg-ink-950 sm:py-6">
-      <div className="ios-bg relative mx-auto flex min-h-screen max-w-md flex-col sm:h-[calc(100vh-3rem)] sm:min-h-0 sm:overflow-hidden sm:rounded-[2.6rem] sm:ring-[10px] sm:ring-ink-800">
-        <header className="flex items-center gap-2 px-5 pb-1 pt-[max(env(safe-area-inset-top),1rem)]">
-          <Emblem className="h-7" /><span className="text-[15px] font-semibold">{t('app_name')}</span><span className="flex-1" /><LangToggle compact />
-        </header>
-        <main className="flex-1 overflow-y-auto pb-32 sm:min-h-0">
-          <div className="px-5 pb-3"><h1 className="ios-large-title">{tab === 'menu' ? t('menu') : tab === 'cart' ? t('cart') : t('my_orders')}</h1></div>
-          {body}
-        </main>
-        {dock}
+    <div className="ios-bg flex h-dvh flex-col">
+      <header className="mx-auto flex w-full max-w-6xl items-center gap-2 px-5 pb-1 pt-[max(env(safe-area-inset-top),1rem)] md:px-8">
+        <Emblem className="h-7" /><span className="text-[15px] font-semibold">{t('app_name')}</span><span className="flex-1" /><LangToggle compact />
+      </header>
+      <main className="flex-1 overflow-y-auto pb-32">
+        <div className={cx('mx-auto w-full max-w-md md:max-w-3xl md:px-4', tab === 'menu' ? 'lg:grid lg:max-w-6xl lg:grid-cols-[1fr_380px] lg:gap-6' : 'lg:max-w-3xl')}>
+          <div className="min-w-0">
+            <div className="px-5 pb-3"><h1 className="ios-large-title">{tab === 'menu' ? t('menu') : tab === 'cart' ? t('cart') : t('my_orders')}</h1></div>
+            {body}
+          </div>
+          {sideCart}
+        </div>
+      </main>
+      {dock}
+    </div>
+  )
+}
+
+/** Asks a web-link guest to allow device notifications; SMS covers anyone who does not. */
+function NotifyMeCard({ token, embedded }: { token: string; embedded?: boolean }) {
+  const { t } = useI18n()
+  const key = 'wl_push_card_hidden'
+  const [perm, setPerm] = useState(pushPermission())
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(key) === '1' } catch { return false } })
+  useEffect(() => { if (!embedded) syncPush(token) }, [token, embedded])
+  if (embedded || hidden || perm === 'granted' || perm === 'unsupported' && !needsInstall()) return null
+  const hide = () => { setHidden(true); try { localStorage.setItem(key, '1') } catch { /* ignore */ } }
+  const on = async () => {
+    try {
+      const r = await enablePush(token)
+      if (r === 'install') return toast.info(t('push_install_hint'))
+      setPerm(pushPermission())
+      if (r === 'granted') { haptic(30); toast.success(t('push_on')) } else hide()
+    } catch { toast.error(t('push_failed')) }
+  }
+  return (
+    <div className="anim-pop px-4 pb-3">
+      <div className="flex items-center gap-3 rounded-[22px] bg-ink-900 p-3.5 text-white shadow-[var(--shadow-card)]">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl brand-gradient"><BellRing className="size-5" /></span>
+        <div className="min-w-0 flex-1"><div className="text-[15px] font-semibold">{t('wl_notify_title')}</div><div className="text-[12px] text-white/65">{needsInstall() ? t('push_install_hint') : t('wl_notify_sub')}</div></div>
+        {!needsInstall() && <button onClick={on} className="press rounded-full bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-900">{t('allow')}</button>}
+        <button onClick={hide} aria-label="close" className="press grid size-7 place-items-center rounded-full text-white/60"><X className="size-4" /></button>
       </div>
     </div>
   )

@@ -6,7 +6,7 @@ import './index.css'
 import { I18nProvider, useI18n } from './lib/i18n'
 import { AuthProvider, homeFor, useAuth, type Role } from './lib/auth'
 import Login, { PortalChooser } from './pages/Login'
-import AdminLayout from './layouts/AdminLayout'
+const AdminLayout = lazy(() => import('./layouts/AdminLayout'))
 
 const Dashboard = lazy(() => import('./pages/admin/Dashboard'))
 const Orders = lazy(() => import('./pages/admin/Orders'))

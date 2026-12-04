@@ -17,8 +17,16 @@
    blush #F5EAE7, logo gradient #813A1F → #955536 → #C48063.
    Brand typeface URW Geometric Arabic → substituted with Readex Pro.
    ========================================================= */
+
+/* Altanfeethi brand typeface (same as altanfeethi.com.sa). Files go in /public/fonts; Readex Pro is the fallback until they are added. */
+@font-face { font-family: "URW Geometric Arabic"; font-weight: 200; font-display: swap; src: local("URWGeometricArabic-ExtraLight"), url("/fonts/URWGeometricArabic-ExtraLight.woff2") format("woff2"); }
+@font-face { font-family: "URW Geometric Arabic"; font-weight: 400; font-display: swap; src: local("URWGeometricArabic-Regular"), url("/fonts/URWGeometricArabic-Regular.woff2") format("woff2"); }
+@font-face { font-family: "URW Geometric Arabic"; font-weight: 700; font-display: swap; src: local("URWGeometricArabic-Bold"), url("/fonts/URWGeometricArabic-Bold.woff2") format("woff2"); }
+@font-face { font-family: "URW Geometric"; font-weight: 400; font-display: swap; unicode-range: U+0000-024F; src: local("URWGeometric-Regular"), url("/fonts/URWGeometric-Regular.woff2") format("woff2"); }
+@font-face { font-family: "URW Geometric"; font-weight: 700; font-display: swap; unicode-range: U+0000-024F; src: local("URWGeometric-Bold"), url("/fonts/URWGeometric-Bold.woff2") format("woff2"); }
+
 @theme {
-  --font-sans: "Readex Pro", "URWGeometricArabic-Regular", system-ui, sans-serif;
+  --font-sans: "URW Geometric", "URW Geometric Arabic", "Readex Pro", -apple-system, system-ui, sans-serif;
 
   --color-ink-950: #12181d;
   --color-ink-900: #1c252c;
@@ -153,3 +161,19 @@ body {
 .hairline { border-color: rgb(60 60 67 / .12); }
 .otp-box { width: 56px; height: 64px; border-radius: 16px; text-align: center; font-size: 26px; font-weight: 600; background: #fff; border: 1.5px solid rgb(60 60 67 / .14); outline: none; transition: border-color .2s, box-shadow .2s; }
 .otp-box:focus { border-color: var(--color-copper-500); box-shadow: 0 0 0 4px rgb(206 122 91 / .15); }
+
+/* ---------- smoothness & native feel ---------- */
+html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; }
+body { -moz-osx-font-smoothing: grayscale; overscroll-behavior-y: none; }
+main, .overflow-y-auto { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scroll-behavior: smooth; }
+button, a, [role="button"] { touch-action: manipulation; }
+input, select, textarea { font-size: max(16px, 1em); }            /* stops iOS zooming into fields */
+:focus-visible { outline: 2px solid var(--color-copper-500); outline-offset: 2px; border-radius: 8px; }
+img { -webkit-user-drag: none; }
+/* brand display weight, like altanfeethi.com.sa headings */
+.ios-large-title { font-weight: 700; }
+@media (min-width: 768px) { .ios-large-title { font-size: 38px; } }
+@media (hover: hover) { .ios-card.press:hover { box-shadow: 0 2px 4px rgb(28 37 44 / .05), 0 14px 34px rgb(28 37 44 / .09); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

@@ -95,14 +95,14 @@ export function MenuBrowser({ items, cats, loading, error, onRetry, onAdd, favou
         {cats.map((c) => <Chip key={c.id} active={cat === c.id} onClick={() => setCat(c.id)}><CatIcon icon={c.icon} className="size-4" />{pick(c, 'name')}</Chip>)}
       </div>
       {loading ? (
-        <div className="grid grid-cols-2 gap-3 p-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-48 rounded-[22px]" />)}</div>
+        <div className="grid grid-cols-2 gap-3 p-4 md:grid-cols-3 xl:grid-cols-4">{[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-48 rounded-[22px]" />)}</div>
       ) : (<>
         {cat === 'all' && !q && featured.length > 0 && (
           <section className="mt-4">
             <div className="mb-2 px-5 text-[20px] font-bold tracking-tight">{t('chef_picks')}</div>
             <div className="flex snap-x gap-3 overflow-x-auto px-4 pb-2 no-scrollbar">
               {featured.map((i) => (
-                <button key={i.id} onClick={() => { haptic(); setSel(i) }} className="press relative h-56 w-[78%] shrink-0 snap-center overflow-hidden rounded-[26px] text-start text-white">
+                <button key={i.id} onClick={() => { haptic(); setSel(i) }} className="press relative h-56 w-[78%] shrink-0 snap-center md:h-64 md:w-[46%] xl:w-[32%] overflow-hidden rounded-[26px] text-start text-white">
                   <DishTile item={i} icon={cats.find((c) => c.id === i.category_id)?.icon} className="absolute inset-0 size-full" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-4">
@@ -115,11 +115,11 @@ export function MenuBrowser({ items, cats, loading, error, onRetry, onAdd, favou
             </div>
           </section>
         )}
-        <div className="mt-3 grid grid-cols-2 gap-3 px-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 px-4 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
           {list.map((i) => (
             <button key={i.id} onClick={() => { haptic(); setSel(i) }} className="press ios-card overflow-hidden text-start">
               <div className="relative">
-                <DishTile item={i} icon={cats.find((c) => c.id === i.category_id)?.icon} className="h-28 w-full" />
+                <DishTile item={i} icon={cats.find((c) => c.id === i.category_id)?.icon} className="h-28 w-full md:h-36" />
                 {i.left <= 10 && <span className="absolute start-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur num">{t('left')} {i.left}</span>}
               </div>
               <div className="p-3">
@@ -383,7 +383,7 @@ export function ErrorState({ text, onRetry }: { text: string; onRetry: () => voi
 }
 
 /** Floating cart pill shown above the dock. */
-export function CartPill({ count, total, onClick, bottom = 'bottom-28' }: { count: number; total: number; onClick: () => void; bottom?: string }) {
+export function CartPill({ count, total, onClick, bottom = 'bottom-28', className }: { count: number; total: number; onClick: () => void; bottom?: string; className?: string }) {
   const { t, lang } = useI18n()
   const prev = useRef(count)
   const [bump, setBump] = useState(false)
@@ -391,7 +391,7 @@ export function CartPill({ count, total, onClick, bottom = 'bottom-28' }: { coun
   useEffect(() => { prev.current = count })
   if (!count) return null
   return (
-    <div className={cx('fixed inset-x-0 z-20 mx-auto max-w-md px-4 sm:absolute', bottom)}>
+    <div className={cx('fixed inset-x-0 z-20 mx-auto max-w-md px-4', bottom, className)}>
       <button onClick={onClick} className={cx('press anim-pop flex h-14 w-full items-center justify-between rounded-2xl bg-ink-900 px-4 text-white shadow-[var(--shadow-pop)]', bump && 'scale-[1.03]')}>
         <span className="flex items-center gap-2.5"><span className="grid size-8 place-items-center rounded-full brand-gradient text-[14px] font-bold num">{count}</span><span className="text-[15px] font-semibold">{t('view_cart')}</span></span>
         <span className="text-[16px] font-semibold num">{money(total * 1.15, lang)}</span>
