@@ -113,7 +113,11 @@ const tileBg: Record<string, string> = {
   pastry: 'from-[#8a5a3c] via-[#c48063] to-[#efd0c3]', drinks: 'from-ink-800 via-ink-600 to-copper-400',
 }
 export function DishTile({ item, className, icon }: { item: { image_url?: string | null; station?: string; name_ar?: string }; className?: string; icon?: string | null }) {
-  if (item.image_url) return <img src={item.image_url} alt="" className={cx('object-cover', className)} />
+  if (item.image_url) return (
+    <img src={item.image_url} alt={item.name_ar || ''} loading="lazy" decoding="async"
+      onLoad={(e) => (e.currentTarget.style.opacity = '1')} style={{ opacity: 0, transition: 'opacity .45s ease' }}
+      className={cx('bg-blush-100 object-cover', className)} />
+  )
   return (
     <div className={cx('relative grid place-items-center overflow-hidden bg-gradient-to-br', tileBg[item.station || 'hot'], className)}>
       <div className="absolute -end-6 -top-6 size-24 rounded-full bg-white/10" />

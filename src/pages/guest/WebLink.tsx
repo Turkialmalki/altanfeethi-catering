@@ -354,7 +354,7 @@ function NotifyMeCard({ token, embedded }: { token: string; embedded?: boolean }
     <div className="anim-pop px-4 pb-3">
       <div className="flex items-center gap-3 rounded-[22px] bg-ink-900 p-3.5 text-white shadow-[var(--shadow-card)]">
         <span className="grid size-11 shrink-0 place-items-center rounded-2xl brand-gradient"><BellRing className="size-5" /></span>
-        <div className="min-w-0 flex-1"><div className="text-[15px] font-semibold">{t('wl_notify_title')}</div><div className="text-[12px] text-white/65">{needsInstall() ? t('push_install_hint') : t('wl_notify_sub')}</div></div>
+        <div className="min-w-0 flex-1"><div className="text-[14px] font-semibold leading-snug">{t('wl_notify_title')}</div><div className="text-[12px] text-white/65">{needsInstall() ? t('push_install_hint') : t('wl_notify_sub')}</div></div>
         {!needsInstall() && <button onClick={on} className="press rounded-full bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-900">{t('allow')}</button>}
         <button onClick={hide} aria-label="close" className="press grid size-7 place-items-center rounded-full text-white/60"><X className="size-4" /></button>
       </div>
