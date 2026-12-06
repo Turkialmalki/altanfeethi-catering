@@ -1,3 +1,6 @@
 {
-  "rewrites": [{ "source": "/((?!assets/|brand/|manifest|sw.js|favicon).*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/foodics/:fx_key/:fx_path*", "destination": "/api/foodics?fx_key=:fx_key&fx_path=:fx_path*" },
+    { "source": "/((?!api/|foodics/|assets/|brand/|manifest|sw.js|favicon).*)", "destination": "/index.html" }
+  ]
 }

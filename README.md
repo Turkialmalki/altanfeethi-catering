@@ -29,6 +29,8 @@ Useful scripts: `npm run typecheck`, `npm run build`, `npm run preview`.
 | `src/lib/` | Supabase client, auth/roles, i18n, push notifications |
 | `supabase/migrations/` | Database schema, security rules (RLS) and all business logic as SQL functions |
 | `supabase/functions/dispatch` | Sends device notifications (Web Push) and SMS |
+| `api/foodics.ts` | Foodics-compatible facade: the ALTANFEETHI API's Foodics calls land here (see `docs/foodics-facade.md`) |
+| `tests/foodics-facade/` | `npm run test:facade`: facade tests on an in-memory Postgres |
 | `docs/` | Knowledge-base findings and the integration plan for the wrapper API |
 
 ## Accounts (demo password `Demo@2026`)
@@ -56,3 +58,6 @@ Vite + React 19 + TypeScript + Tailwind v4 (PWA) · Supabase (Postgres + RLS, Re
 
 ## Next: real systems
 See `docs/integration-wrapper-api.md` for how this connects to the real APIs through a wrapper API, environment by environment.
+
+Fastest path, started on DEV: `docs/foodics-facade.md`. The ALTANFEETHI API's Foodics calls are answered here
+by changing two base URLs, with no change to the app, the ALTANFEETHI API or CRM.
