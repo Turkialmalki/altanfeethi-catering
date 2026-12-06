@@ -184,3 +184,6 @@ img { -webkit-user-drag: none; }
 .float-label { position: absolute; inset-inline-start: .75rem; top: 50%; transform: translateY(-50%); font-size: 16px; color: var(--color-ink-400); pointer-events: none; transition: all .18s cubic-bezier(.2,.8,.2,1); }
 .float-input:focus ~ .float-label, .float-input:not(:placeholder-shown) ~ .float-label { top: 14px; transform: none; font-size: 12px; font-weight: 600; color: var(--color-ink-500); }
 .float-input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #fff inset; }
+
+/* fields draw their own focus ring; avoid a second outline inside them */
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
