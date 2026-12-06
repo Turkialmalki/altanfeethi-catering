@@ -1,37 +1,44 @@
-import { Briefcase, ChefHat, ConciergeBell, Warehouse, UserRound, ShoppingBag } from 'lucide-react'
+import { Briefcase, ChefHat, ConciergeBell, Warehouse, UserRound, Store, ShieldCheck } from 'lucide-react'
 import type { Role } from './auth'
 
 /**
- * Each user type has its own platform ("portal"): its own entry page, login, accent and home.
- * They share one brand and one database, so they stay linked, but an account only signs in
- * through the portal of its role.
+ * One sign-in for everyone; the account's role decides which platform opens.
+ * This map gives each platform its name, accent and home screen (used by the shells and the sign-in page).
  */
-export type PortalKey = 'manage' | 'kitchen' | 'waiter' | 'store' | 'staff' | 'customer'
-export type Portal = {
-  key: PortalKey; roles: Role[]; home: string; icon: any; accent: string; accentSoft: string
-  name: [string, string]; tagline: [string, string]; demo: { email: string; label: [string, string] }[]; signup?: boolean
-}
+export type PortalKey = 'admin' | 'manage' | 'caterer' | 'kitchen' | 'waiter' | 'store' | 'staff'
+export type Portal = { key: PortalKey; roles: Role[]; home: string; icon: any; accent: string; accentSoft: string; name: [string, string]; tagline: [string, string] }
 
 export const PORTALS: Portal[] = [
-  { key: 'manage', roles: ['admin', 'manager'], home: '/admin', icon: Briefcase, accent: '#CE7A5B', accentSoft: 'rgba(206,122,91,.16)',
-    name: ['بوابة الإدارة', 'Management'], tagline: ['المبيعات والمناسبات والفواتير والتقارير', 'Sales, events, invoices & reports'],
-    demo: [{ email: 'admin@altanfeethi.demo', label: ['مدير النظام', 'Administrator'] }, { email: 'manager@altanfeethi.demo', label: ['مدير العمليات', 'Operations manager'] }] },
+  { key: 'admin', roles: ['admin'], home: '/admin', icon: ShieldCheck, accent: '#CE7A5B', accentSoft: 'rgba(206,122,91,.16)',
+    name: ['إدارة النظام', 'System administration'], tagline: ['كل الصالات والحسابات والتكامل', 'All terminals, accounts & integration'] },
+  { key: 'manage', roles: ['manager'], home: '/admin/service', icon: Briefcase, accent: '#A25436', accentSoft: 'rgba(162,84,54,.16)',
+    name: ['بوابة التموين', 'Catering Portal'], tagline: ['الصالات والمناطق والطاولات والنُدُل والورديات', 'Terminals, zones, tables, waiters & shifts'] },
+  { key: 'caterer', roles: ['caterer'], home: '/admin/menu', icon: Store, accent: '#D19A3A', accentSoft: 'rgba(209,154,58,.16)',
+    name: ['المكتب الخلفي للمتعهد', 'Caterer back office'], tagline: ['القائمة ومخزون الصالات والطلبات', 'Menu, lounge stock & orders'] },
   { key: 'kitchen', roles: ['chef'], home: '/kds', icon: ChefHat, accent: '#3E9A72', accentSoft: 'rgba(62,154,114,.16)',
-    name: ['بوابة المطبخ', 'Kitchen'], tagline: ['شاشة الطلبات الحية والوصفات', 'Live tickets & recipes'],
-    demo: [{ email: 'chef@altanfeethi.demo', label: ['الشيف', 'Chef'] }] },
+    name: ['شاشة المطبخ', 'Kitchen display'], tagline: ['قبول الطلبات وتجهيزها', 'Accept & prepare orders'] },
   { key: 'waiter', roles: ['waiter'], home: '/app/waiter', icon: ConciergeBell, accent: '#4A8CC2', accentSoft: 'rgba(74,140,194,.16)',
-    name: ['بوابة الضيافة', 'Floor & Waiters'], tagline: ['أخذ الطلبات وإرسالها للمطبخ', 'Take orders, send to kitchen'],
-    demo: [{ email: 'waiter@altanfeethi.demo', label: ['النادل', 'Waiter'] }] },
-  { key: 'store', roles: ['storekeeper'], home: '/admin/stock-live', icon: Warehouse, accent: '#D19A3A', accentSoft: 'rgba(209,154,58,.16)',
-    name: ['بوابة المستودع', 'Warehouse'], tagline: ['المخزون والمشتريات والجرد', 'Stock, purchasing & counts'],
-    demo: [{ email: 'store@altanfeethi.demo', label: ['أمين المستودع', 'Storekeeper'] }] },
+    name: ['جهاز النادل', 'Waiter device'], tagline: ['الطلبات والنداءات والتحقق من الضيف', 'Orders, calls & guest verification'] },
+  { key: 'store', roles: ['storekeeper'], home: '/admin/stock-live', icon: Warehouse, accent: '#8A7A5A', accentSoft: 'rgba(138,122,90,.16)',
+    name: ['المستودع', 'Warehouse'], tagline: ['المخزون والمشتريات والجرد', 'Stock, purchasing & counts'] },
   { key: 'staff', roles: ['staff'], home: '/app/staff', icon: UserRound, accent: '#9C7FC9', accentSoft: 'rgba(156,127,201,.16)',
-    name: ['بوابة الموظفين', 'Team'], tagline: ['الورديات والحضور والمهام', 'Shifts, time clock & tasks'],
-    demo: [{ email: 'staff@altanfeethi.demo', label: ['الموظف', 'Staff member'] }] },
-  { key: 'customer', roles: ['customer'], home: '/app/customer', icon: ShoppingBag, accent: '#E5B29D', accentSoft: 'rgba(229,178,157,.18)',
-    name: ['بوابة العملاء', 'Customers'], tagline: ['اطلب، تابع طلبك، واحجز مناسبتك', 'Order, track & book events'],
-    demo: [{ email: 'customer@altanfeethi.demo', label: ['العميل', 'Customer'] }], signup: true },
+    name: ['الموظفون', 'Team'], tagline: ['الورديات والحضور والمهام', 'Shifts, time clock & tasks'] },
 ]
 
-export const portalByKey = (k?: string) => PORTALS.find((p) => p.key === k)
 export const portalForRole = (r?: Role | null) => PORTALS.find((p) => r && p.roles.includes(r)) || PORTALS[0]
+
+/** Demo accounts, one per kind of user (password Demo@2026). */
+export const DEMO_ACCOUNTS: { email: string; name: string; role: Role; where?: [string, string] }[] = [
+  { email: 'admin@altanfeethi.demo', name: 'أحمد', role: 'admin' },
+  { email: 'manager@altanfeethi.demo', name: 'نورة القحطاني', role: 'manager', where: ['الرياض', 'Riyadh'] },
+  { email: 'manager.jed@altanfeethi.demo', name: 'هيفاء المالكي', role: 'manager', where: ['جدة', 'Jeddah'] },
+  { email: 'caterer@altanfeethi.demo', name: 'لمى العتيبي', role: 'caterer' },
+  { email: 'chef@altanfeethi.demo', name: 'الشيف خالد العتيبي', role: 'chef', where: ['الرياض', 'Riyadh'] },
+  { email: 'chef.jed@altanfeethi.demo', name: 'الشيف سلطان القرني', role: 'chef', where: ['جدة', 'Jeddah'] },
+  { email: 'waiter@altanfeethi.demo', name: 'فهد الدوسري', role: 'waiter', where: ['الرياض · أ، ب', 'Riyadh · A, B'] },
+  { email: 'waiter2@altanfeethi.demo', name: 'سارة الشهري', role: 'waiter', where: ['الرياض · ج', 'Riyadh · C'] },
+  { email: 'waiter3@altanfeethi.demo', name: 'عبدالله الزهراني', role: 'waiter', where: ['جدة', 'Jeddah'] },
+  { email: 'store@altanfeethi.demo', name: 'ماجد السبيعي', role: 'storekeeper' },
+  { email: 'staff@altanfeethi.demo', name: 'يوسف المطيري', role: 'staff' },
+]
+export const MEMBER_DEMO = { email: 'customer@altanfeethi.demo', name: 'سعود الغامدي', fr: 'FR-100245' }

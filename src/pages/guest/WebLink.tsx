@@ -139,7 +139,7 @@ export default function WebLink() {
                   <span className="flex-1"><span className="block text-[17px] font-semibold">{t('verify_mobile')}</span><span className="block text-[13px] text-ink-500">{t('verify_mobile_sub')}</span></span>
                   <ChevronLeft className="size-5 text-ink-300 ltr:rotate-180" />
                 </button>
-                <button onClick={() => nav(`/login/customer?next=/t/${code}`)} className="press ios-card flex w-full items-center gap-4 p-4 text-start">
+                <button onClick={() => { sessionStorage.setItem('member_table', code || ''); nav(`/login?member=1&next=/t/${code}`) }} className="press ios-card flex w-full items-center gap-4 p-4 text-start">
                   <span className="grid size-12 place-items-center rounded-2xl bg-ink-900 text-white"><UserRound className="size-6" /></span>
                   <span className="flex-1"><span className="block text-[17px] font-semibold">{t('member_login')}</span><span className="block text-[13px] text-ink-500">{t('member_login_sub')}</span></span>
                   <ChevronLeft className="size-5 text-ink-300 ltr:rotate-180" />

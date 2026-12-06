@@ -1,9 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import { portalForRole } from './portals'
 
-export type Role = 'admin' | 'manager' | 'chef' | 'waiter' | 'staff' | 'storekeeper' | 'customer'
+export type Role = 'admin' | 'manager' | 'caterer' | 'chef' | 'waiter' | 'staff' | 'storekeeper' | 'customer'
 export type Profile = { id: string; full_name: string; role: Role; phone: string | null; job_title: string | null; locale: string }
 
 type Ctx = { session: Session | null; profile: Profile | null; loading: boolean; signOut: () => Promise<void>; refresh: () => Promise<void> }
@@ -34,9 +33,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthCtx.Provider value={{
       session, profile, loading,
       signOut: async () => {
-        const key = portalForRole(profile?.role).key
+        const back = profile?.role === 'customer' && sessionStorage.getItem('member_table')
         await supabase.auth.signOut(); setProfile(null)
-        window.location.assign(`/login/${key}`)
+        window.location.assign(back ? `/t/${back}` : '/')
       },
       refresh: () => loadProfile(session),
     }}>{children}</AuthCtx.Provider>
@@ -44,8 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 export const useAuth = () => useContext(AuthCtx)
 
+/** Where each account lands after the single sign-in. Members (customers) only ever use a table web link. */
 export const homeFor = (r?: Role | null) =>
-  r === 'admin' || r === 'manager' ? '/admin' : r === 'chef' ? '/kds' : r === 'waiter' ? '/app/waiter'
-  : r === 'staff' ? '/app/staff' : r === 'storekeeper' ? '/admin/stock-live' : r === 'customer' ? '/app/customer' : '/'
+  r === 'admin' ? '/admin' : r === 'manager' ? '/admin/service' : r === 'caterer' ? '/admin/menu' : r === 'chef' ? '/kds'
+  : r === 'waiter' ? '/app/waiter' : r === 'staff' ? '/app/staff' : r === 'storekeeper' ? '/admin/stock-live'
+  : r === 'customer' ? (sessionStorage.getItem('member_table') ? `/t/${sessionStorage.getItem('member_table')}` : '/guest') : '/'
 
 export const isManager = (r?: Role | null) => r === 'admin' || r === 'manager'

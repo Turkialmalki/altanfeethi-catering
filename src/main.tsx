@@ -5,7 +5,7 @@ import { Toaster } from 'sonner'
 import './index.css'
 import { I18nProvider, useI18n } from './lib/i18n'
 import { AuthProvider, homeFor, useAuth, type Role } from './lib/auth'
-import Login, { PortalChooser } from './pages/Login'
+import Login, { GuestOnly } from './pages/Login'
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'))
 
 const Dashboard = lazy(() => import('./pages/admin/Dashboard'))
@@ -29,7 +29,6 @@ const Service = lazy(() => import('./pages/admin/Service'))
 const Integration = lazy(() => import('./pages/admin/Integration'))
 const WebLink = lazy(() => import('./pages/guest/WebLink'))
 const WaiterApp = lazy(() => import('./pages/app/Waiter'))
-const CustomerApp = lazy(() => import('./pages/app/Customer'))
 const StaffApp = lazy(() => import('./pages/app/Staff'))
 const InvoicePrint = lazy(() => import('./pages/print/InvoicePrint'))
 const BeoPrint = lazy(() => import('./pages/print/BeoPrint'))
@@ -45,7 +44,7 @@ function Splash() {
 function Guard({ roles, children }: { roles?: Role[]; children: ReactNode }) {
   const { session, profile, loading } = useAuth()
   if (loading || (session && !profile)) return <Splash />
-  if (!session || !profile) return <Navigate to="/" replace />
+  if (!session || !profile) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />
   if (roles && !roles.includes(profile.role)) return <Navigate to={homeFor(profile.role)} replace />
   return <Suspense fallback={<Splash />}>{children}</Suspense>
 }
@@ -53,7 +52,7 @@ function Guard({ roles, children }: { roles?: Role[]; children: ReactNode }) {
 function Home() {
   const { session, profile, loading } = useAuth()
   if (loading || (session && !profile)) return <Splash />
-  if (!session || !profile) return <PortalChooser />
+  if (!session || !profile) return <Login />
   return <Navigate to={homeFor(profile.role)} replace />
 }
 
@@ -67,12 +66,13 @@ function App() {
       <Toaster position="top-center" richColors dir={dir} toastOptions={{ style: { fontFamily: 'Readex Pro' } }} />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Navigate to="/" replace />} />
-        <Route path="/login/:portal" element={<Login />} />
-        <Route path="/admin" element={<Guard roles={[...MGR, 'storekeeper', 'chef']}><AdminLayout /></Guard>}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/login/*" element={<Navigate to="/" replace />} />
+        <Route path="/guest" element={<Guard roles={['customer']}><GuestOnly /></Guard>} />
+        <Route path="/admin" element={<Guard roles={[...MGR, 'caterer', 'storekeeper', 'chef']}><AdminLayout /></Guard>}>
           <Route index element={<Guard roles={MGR}><Dashboard /></Guard>} />
-          <Route path="orders" element={<Guard roles={MGR}><Orders /></Guard>} />
-          <Route path="menu" element={<Guard roles={[...MGR, 'chef']}><MenuPage /></Guard>} />
+          <Route path="orders" element={<Guard roles={[...MGR, 'caterer']}><Orders /></Guard>} />
+          <Route path="menu" element={<Guard roles={[...MGR, 'caterer', 'chef']}><MenuPage /></Guard>} />
           <Route path="packages" element={<Guard roles={MGR}><Packages /></Guard>} />
           <Route path="events" element={<Guard roles={MGR}><Events /></Guard>} />
           <Route path="events/:id" element={<Guard roles={MGR}><EventDetail /></Guard>} />
@@ -85,15 +85,14 @@ function App() {
           <Route path="settings" element={<Guard roles={MGR}><Settings /></Guard>} />
           <Route path="service" element={<Guard roles={MGR}><Service /></Guard>} />
           <Route path="lounges" element={<Guard roles={MGR}><Lounges /></Guard>} />
-          <Route path="lounge-stock" element={<Guard roles={MGR}><LoungeStockPage /></Guard>} />
+          <Route path="lounge-stock" element={<Guard roles={[...MGR, 'caterer']}><LoungeStockPage /></Guard>} />
           <Route path="shifts" element={<Guard roles={MGR}><ShiftsPage /></Guard>} />
           <Route path="integration" element={<Guard roles={MGR}><Integration /></Guard>} />
         </Route>
         <Route path="/kds" element={<Guard roles={[...MGR, 'chef']}><Kds /></Guard>} />
         <Route path="/t/:code" element={<Suspense fallback={<Splash />}><WebLink /></Suspense>} />
         <Route path="/app/waiter" element={<Guard roles={[...MGR, 'waiter']}><WaiterApp /></Guard>} />
-        <Route path="/app/customer/*" element={<Guard roles={[...MGR, 'customer']}><CustomerApp /></Guard>} />
-        <Route path="/app/staff" element={<Guard roles={['admin', 'manager', 'staff', 'waiter', 'chef', 'storekeeper']}><StaffApp /></Guard>} />
+        <Route path="/app/staff" element={<Guard roles={['admin', 'manager', 'caterer', 'staff', 'waiter', 'chef', 'storekeeper']}><StaffApp /></Guard>} />
         <Route path="/print/invoice/:id" element={<Guard><InvoicePrint /></Guard>} />
         <Route path="/print/beo/:id" element={<Guard roles={[...MGR, 'chef']}><BeoPrint /></Guard>} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Plus, ChevronLeft, ChevronRight, Check, MapPin, Pin, Megaphone, AlertTriangle } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, errKey } from '../../lib/supabase'
+import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
 import { useQuery, useRealtime } from '../../lib/hooks'
 import { fmtTime, fmtDate, num, toLocalInput, initials } from '../../lib/format'
@@ -219,22 +220,89 @@ function AnnouncementsAdmin() {
   )
 }
 
+const STAFF_ROLES = ['admin', 'manager', 'caterer', 'chef', 'waiter', 'storekeeper', 'staff'] as const
+
+/** Accounts: one account per person, any staff role. Guests never get accounts — they use the table web link. */
 function People() {
-  const { t } = useI18n()
-  const data = useQuery<any[]>(() => supabase.from('profiles').select('*').order('role'))
-  const setRole = async (id: string, role: string) => { const { error } = await supabase.from('profiles').update({ role }).eq('id', id); if (error) toast.error(error.message); else { toast.success(t('saved')); data.refetch() } }
+  const { t, lang } = useI18n()
+  const { profile } = useAuth()
+  const isAdmin = profile?.role === 'admin'
+  const [q, setQ] = useState('')
+  const [role, setRole] = useState<string>('')
+  const [edit, setEdit] = useState<any>(null)
+  const [create, setCreate] = useState<any>(null)
+  const data = useQuery<any[]>(() => supabase.from('profiles').select('*, terminals(code, name_ar, name_en)').neq('role', 'customer').order('role').order('full_name'))
+  const terms = useQuery<any[]>(() => supabase.from('terminals').select('id, code, name_ar, name_en').eq('active', true).order('code'))
+  const list = (data.data || []).filter((p) => (!role || p.role === role) && (!q || `${p.full_name} ${p.phone || ''} ${p.job_title || ''}`.toLowerCase().includes(q.toLowerCase())))
+  const counts = STAFF_ROLES.map((r) => [r, (data.data || []).filter((p) => p.role === r).length] as const)
+  const tname = (x: any) => (x ? (lang === 'en' ? x.name_en : x.name_ar) || x.code : '—')
+  const save = async () => {
+    const { error } = await supabase.rpc('admin_update_user', { p_id: edit.id, p_role: edit.role, p_terminal: edit.terminal_id || null, p_active: edit.active })
+    if (error) return toast.error(t(errKey(error)))
+    toast.success(t('saved')); setEdit(null); data.refetch()
+  }
+  const add = async () => {
+    const { error } = await supabase.rpc('admin_create_user', { p_name: create.name, p_email: create.email, p_phone: create.phone || null, p_password: create.password,
+      p_role: create.role, p_terminal: create.terminal_id || null, p_job: create.job || null })
+    if (error) return toast.error(t(errKey(error)))
+    toast.success(t('account_created')); setCreate(null); data.refetch()
+  }
+  const needsTerminal = (r: string) => ['manager', 'waiter', 'chef'].includes(r)
   return (
-    <Card>
-      <Table head={[t('name'), t('role'), t('phone'), t('status')]}>
-        {(data.data || []).map((p) => (
-          <tr key={p.id}>
-            <Td><div className="flex items-center gap-3"><div className="grid size-9 place-items-center rounded-full brand-gradient text-sm text-white">{initials(p.full_name)}</div><div><div className="font-medium">{p.full_name}</div><div className="text-xs text-ink-400">{p.job_title}</div></div></div></Td>
-            <Td><Select value={p.role} onChange={(e) => setRole(p.id, e.target.value)} className="h-9 w-44">{['admin', 'manager', 'chef', 'waiter', 'staff', 'storekeeper', 'customer'].map((r) => <option key={r} value={r}>{t(`role_${r}`)}</option>)}</Select></Td>
-            <Td className="text-ink-500" >{p.phone || '—'}</Td>
-            <Td><Badge tone={p.active ? 'success' : 'neutral'}>{p.active ? t('available') : '—'}</Badge></Td>
-          </tr>
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => setRole('')} className={cx('press rounded-full px-3.5 py-1.5 text-sm font-medium', !role ? 'bg-ink-900 text-white' : 'bg-white text-ink-600 shadow-sm')}>{t('all')} · {(data.data || []).length}</button>
+        {counts.map(([r, n]) => (
+          <button key={r} onClick={() => setRole(r)} className={cx('press rounded-full px-3.5 py-1.5 text-sm font-medium', role === r ? 'bg-ink-900 text-white' : 'bg-white text-ink-600 shadow-sm')}>{t(`role_${r}`)} · {n}</button>
         ))}
-      </Table>
-    </Card>
+      </div>
+      <Card>
+        <div className="flex flex-wrap items-center gap-3 border-b border-ink-100 p-4">
+          <div className="min-w-0 flex-1"><div className="font-semibold">{t('accounts')}</div><div className="text-xs text-ink-500">{t('accounts_hint')}</div></div>
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('search')} className="h-9 w-56" />
+          <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setCreate({ name: '', email: '', phone: '', password: '', role: isAdmin ? 'waiter' : 'waiter', terminal_id: '', job: '' })}>{t('add_account')}</Button>
+        </div>
+        {data.loading ? <SkeletonRows /> : (
+          <Table head={[t('name'), t('role'), t('terminal'), t('phone'), t('status'), '']}>
+            {list.map((p) => (
+              <tr key={p.id} className={cx(!p.active && 'opacity-55')}>
+                <Td><div className="flex items-center gap-3"><div className="grid size-9 place-items-center rounded-full brand-gradient text-sm text-white">{initials(p.full_name)}</div><div><div className="font-medium">{p.full_name}</div><div className="text-xs text-ink-400">{p.job_title}</div></div></div></Td>
+                <Td><Badge tone="neutral">{t(`role_${p.role}`)}</Badge></Td>
+                <Td className="text-sm">{tname(p.terminals)}</Td>
+                <Td className="text-ink-500"><span dir="ltr">{p.phone || '—'}</span></Td>
+                <Td><Badge tone={p.active ? 'success' : 'neutral'}>{p.active ? t('active') : t('inactive')}</Badge></Td>
+                <Td className="text-end"><Button size="sm" variant="ghost" onClick={() => setEdit({ ...p, terminal_id: p.terminal_id || '' })}>{t('edit')}</Button></Td>
+              </tr>
+            ))}
+          </Table>
+        )}
+        {!data.loading && list.length === 0 && <Empty />}
+      </Card>
+
+      <Modal open={!!create} onClose={() => setCreate(null)} title={t('add_account')}
+        footer={<><Button variant="ghost" onClick={() => setCreate(null)}>{t('cancel')}</Button><Button onClick={add} disabled={!create?.name || !create?.email || (create?.password || '').length < 8 || (needsTerminal(create?.role) && create.role !== 'chef' && !create?.terminal_id)}>{t('create')}</Button></>}>
+        {create && <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('full_name')}><Input value={create.name} onChange={(e) => setCreate({ ...create, name: e.target.value })} /></Field>
+          <Field label={t('job_title')}><Input value={create.job} onChange={(e) => setCreate({ ...create, job: e.target.value })} /></Field>
+          <Field label={t('email')}><Input dir="ltr" type="email" value={create.email} onChange={(e) => setCreate({ ...create, email: e.target.value })} /></Field>
+          <Field label={t('phone')}><Input dir="ltr" value={create.phone} onChange={(e) => setCreate({ ...create, phone: e.target.value })} placeholder="05xxxxxxxx" /></Field>
+          <Field label={t('role')}><Select value={create.role} onChange={(e) => setCreate({ ...create, role: e.target.value })}>
+            {(isAdmin ? STAFF_ROLES : (['waiter', 'chef', 'staff'] as const)).map((r) => <option key={r} value={r}>{t(`role_${r}`)}</option>)}</Select></Field>
+          <Field label={t('terminal')}><Select value={create.terminal_id} onChange={(e) => setCreate({ ...create, terminal_id: e.target.value })}>
+            <option value="">{needsTerminal(create.role) ? t('choose') : t('all_terminals')}</option>{(terms.data || []).map((x) => <option key={x.id} value={x.id}>{tname(x)}</option>)}</Select></Field>
+          <Field label={t('temp_password')} hint={t('temp_password_hint')}><Input dir="ltr" type="text" value={create.password} onChange={(e) => setCreate({ ...create, password: e.target.value })} /></Field>
+        </div>}
+      </Modal>
+
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.full_name}
+        footer={<><Button variant="ghost" onClick={() => setEdit(null)}>{t('cancel')}</Button><Button onClick={save}>{t('save')}</Button></>}>
+        {edit && <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('role')}><Select value={edit.role} disabled={!isAdmin} onChange={(e) => setEdit({ ...edit, role: e.target.value })}>{STAFF_ROLES.map((r) => <option key={r} value={r}>{t(`role_${r}`)}</option>)}</Select></Field>
+          <Field label={t('terminal')}><Select value={edit.terminal_id} disabled={!isAdmin} onChange={(e) => setEdit({ ...edit, terminal_id: e.target.value })}>
+            <option value="">{t('all_terminals')}</option>{(terms.data || []).map((x) => <option key={x.id} value={x.id}>{tname(x)}</option>)}</Select></Field>
+          <div className="flex items-center justify-between rounded-2xl bg-ink-50 px-4 py-3 sm:col-span-2"><span className="text-sm font-medium">{t('account_active')}</span><Toggle checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} /></div>
+        </div>}
+      </Modal>
+    </div>
   )
 }

@@ -1,158 +1,175 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, Loader2, QrCode, ChevronDown, Lock, Mail, LogOut } from 'lucide-react'
 import { supabase, errKey } from '../lib/supabase'
 import { useI18n } from '../lib/i18n'
 import { useAuth, homeFor, type Role } from '../lib/auth'
-import { PORTALS, portalByKey, portalForRole } from '../lib/portals'
-import { Button, Field, Input } from '../components/ui'
-import { LangToggle, Logo } from '../components/common'
+import { PORTALS, DEMO_ACCOUNTS, MEMBER_DEMO, portalForRole } from '../lib/portals'
+import { LangToggle, Logo, Emblem } from '../components/common'
+import { cx } from '../components/ui'
 
 export const DEMO_PASSWORD = 'Demo@2026'
 
-/** Public landing: one door per platform. */
-export function PortalChooser() {
-  const { t, lang } = useI18n()
-  const { session, profile } = useAuth()
-  if (session && profile) return <Navigate to={homeFor(profile.role)} replace />
-  const L = lang === 'ar' ? 0 : 1
-  return (
-    <div className="hero-dark relative min-h-full overflow-hidden text-white">
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-6 sm:px-10">
-        <header className="flex items-center justify-between"><Logo className="h-12 sm:h-14" /><LangToggle dark /></header>
-        <div className="mt-12 max-w-2xl sm:mt-16">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full glass px-3 py-1 text-xs text-copper-300"><span className="size-1.5 rounded-full bg-copper-400" />{t('app_tag')}</div>
-          <h1 className="text-4xl font-semibold leading-tight sm:text-5xl">{t('login_sub')}<span className="brand-text">.</span></h1>
-          <p className="mt-4 text-lg text-white/60">{t('choose_portal')}</p>
-        </div>
-        <div className="mt-10 grid gap-4 pb-10 sm:grid-cols-2 lg:grid-cols-3">
-          {PORTALS.map((p, i) => (
-            <Link key={p.key} to={`/login/${p.key}`} style={{ animationDelay: `${i * 60}ms` }}
-              className="group glass relative overflow-hidden rounded-3xl p-6 transition hover:-translate-y-1 hover:bg-white/10 animate-[var(--animate-fade-up)]">
-              <div className="absolute inset-x-0 top-0 h-1" style={{ background: p.accent }} />
-              <div className="flex items-start justify-between">
-                <div className="grid size-12 place-items-center rounded-2xl" style={{ background: p.accentSoft, color: p.accent }}><p.icon className="size-6" /></div>
-                <ArrowLeft className="size-5 text-white/30 transition group-hover:text-white ltr:rotate-180" />
-              </div>
-              <div className="mt-5 text-xl font-semibold">{p.name[L]}</div>
-              <div className="mt-1 text-sm text-white/55">{p.tagline[L]}</div>
-            </Link>
-          ))}
-        </div>
-        <div className="mt-auto text-xs text-white/35">© {new Date().getFullYear()} Altanfeethi</div>
-      </div>
-      <div className="pointer-events-none absolute -bottom-48 -end-40 size-[620px] rounded-full border border-copper-500/15" />
-      <div className="pointer-events-none absolute -bottom-28 -end-24 size-[420px] rounded-full border border-copper-500/20" />
-    </div>
-  )
-}
-
-/** Portal-specific sign-in. Accounts of another role are refused here. */
+/**
+ * The single sign-in for everyone who works in the platform. The account's role decides what opens next.
+ * Guests never sign up: they scan the table code (web link). Members reach this page only from a table,
+ * via "Member login", and are sent straight back to that table.
+ */
 export default function Login() {
-  const { portal: key } = useParams()
-  const portal = portalByKey(key)
   const { t, lang } = useI18n()
-  const { session, profile } = useAuth()
+  const { session, profile, loading } = useAuth()
   const nav = useNavigate()
-  const [mode, setMode] = useState<'in' | 'up'>('in')
+  const [params] = useSearchParams()
+  const next = params.get('next')
+  const member = params.get('member') === '1' && !!next?.startsWith('/t/')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  const [show, setShow] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [demoOpen, setDemoOpen] = useState(true)
   const L = lang === 'ar' ? 0 : 1
-  const next = new URLSearchParams(window.location.search).get('next')
-  const dest = (r: Role) => (next && next.startsWith('/t/') && r === 'customer' ? next : homeFor(r))
 
-  if (!portal) return <Navigate to="/" replace />
-  if (session && profile && !busy) return <Navigate to={dest(profile.role)} replace />
+  const dest = (r: Role) => (r === 'customer' && member ? next! : homeFor(r))
+  if (!loading && session && profile && !busy) return <Navigate to={dest(profile.role)} replace />
 
   const signIn = async (e: string, p: string) => {
+    if (!e || !p) return
     setBusy(e)
-    const { data, error } = await supabase.auth.signInWithPassword({ email: e, password: p })
-    if (error) { setBusy(null); return toast.error(t(errKey(error))) }
-    const { data: prof } = await supabase.from('profiles').select('role').eq('id', data.user.id).single()
+    const { data, error } = await supabase.auth.signInWithPassword({ email: e.trim(), password: p })
+    if (error) { setBusy(null); return toast.error(t(errKey(error) === 'err_generic' ? 'err_bad_login' : errKey(error))) }
+    const { data: prof } = await supabase.from('profiles').select('role, active, full_name').eq('id', data.user.id).single()
     const role = prof?.role as Role | undefined
-    if (!role || !portal.roles.includes(role)) {
-      await supabase.auth.signOut()
-      setBusy(null)
-      const right = portalForRole(role)
-      toast.error(`${t('wrong_portal')} ${right.name[L]}`, { action: { label: right.name[L], onClick: () => nav(`/login/${right.key}`) } })
-      return
-    }
+    if (!prof?.active) { await supabase.auth.signOut(); setBusy(null); return toast.error(t('err_account_inactive')) }
+    if (role === 'customer' && !member) { await supabase.auth.signOut(); setBusy(null); return toast.info(t('guest_no_account')) }
+    if (role !== 'customer' && member) { await supabase.auth.signOut(); setBusy(null); return toast.error(t('err_not_member')) }
     setBusy(null)
-    nav(dest(role))
+    toast.success(`${t('hello')} ${(prof?.full_name || '').replace(/^الشيف\s+/, '').split(' ')[0]} 👋`)
+    nav(dest(role!), { replace: true })
   }
-  const signUp = async () => {
-    setBusy('up')
-    const { error, data } = await supabase.auth.signUp({ email, password, options: { data: { full_name: name, phone } } })
-    setBusy(null)
-    if (error) return toast.error(error.message)
-    if (!data.session) toast.success(t('check_email'))
-    else nav('/app/customer')
-  }
+
+  const groups = PORTALS.map((p) => ({ p, list: DEMO_ACCOUNTS.filter((d) => p.roles.includes(d.role)) })).filter((g) => g.list.length)
 
   return (
-    <div className="min-h-full lg:grid lg:grid-cols-[1.05fr_1fr]">
-      <div className="hero-dark relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex">
-        <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: portal.accent }} />
+    <div className="min-h-dvh bg-ink-950 lg:grid lg:grid-cols-[1.1fr_1fr]">
+      {/* brand side */}
+      <aside className="hero-dark relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col">
         <div className="flex items-center justify-between"><Logo className="h-14" /><LangToggle dark /></div>
-        <div className="relative z-10 max-w-lg">
-          <div className="mb-6 grid size-16 place-items-center rounded-3xl" style={{ background: portal.accentSoft, color: portal.accent }}><portal.icon className="size-8" /></div>
-          <div className="text-sm font-medium" style={{ color: portal.accent }}>{t('app_name')}</div>
-          <h1 className="mt-1 text-5xl font-semibold leading-tight">{portal.name[L]}</h1>
-          <p className="mt-4 text-lg text-white/60">{portal.tagline[L]}</p>
-        </div>
-        <Link to="/" className="inline-flex items-center gap-2 text-sm text-white/50 hover:text-white"><ArrowRight className="size-4 ltr:rotate-180" />{t('all_portals')}</Link>
-        <div className="pointer-events-none absolute -bottom-40 -end-40 size-[520px] rounded-full border" style={{ borderColor: portal.accentSoft }} />
-      </div>
-
-      <div className="flex min-h-full flex-col">
-        <div className="hero-dark relative flex items-center justify-between px-5 py-4 lg:hidden">
-          <div className="absolute inset-x-0 top-0 h-1" style={{ background: portal.accent }} />
-          <Logo className="h-10" /><LangToggle dark />
-        </div>
-        <div className="flex flex-1 items-center justify-center p-6 sm:p-10">
-          <div className="w-full max-w-md animate-[var(--animate-fade-up)]">
-            <Link to="/" className="mb-6 inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-copper-700 lg:hidden"><ArrowRight className="size-4 ltr:rotate-180" />{t('all_portals')}</Link>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-ink-800" style={{ background: portal.accentSoft }}>
-              <portal.icon className="size-3.5" />{portal.name[L]}
-            </div>
-            <h2 className="text-3xl font-semibold">{mode === 'in' ? t('welcome_back') : t('sign_up')}</h2>
-            <p className="mt-2 text-ink-500">{portal.tagline[L]}</p>
-            <form className="mt-8 space-y-4" onSubmit={(e) => { e.preventDefault(); mode === 'in' ? signIn(email, password) : signUp() }}>
-              {mode === 'up' && <>
-                <Field label={t('full_name')}><Input required value={name} onChange={(e) => setName(e.target.value)} /></Field>
-                <Field label={t('phone')}><Input value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" placeholder="+9665..." /></Field>
-              </>}
-              <Field label={t('email')}><Input required type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-              <Field label={t('password')}><Input required type="password" dir="ltr" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-              <Button type="submit" size="lg" className="w-full" loading={busy === email || busy === 'up'}>{mode === 'in' ? t('sign_in') : t('sign_up')}</Button>
-            </form>
-            {portal.signup && (
-              <p className="mt-4 text-center text-sm text-ink-500">
-                {mode === 'in' ? t('no_account') : t('have_account')}{' '}
-                <button className="font-medium text-copper-700 hover:underline" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>{mode === 'in' ? t('sign_up') : t('sign_in')}</button>
-              </p>
-            )}
-            <div className="mt-10">
-              <div className="mb-3 flex items-center gap-3 text-xs font-medium text-ink-500"><span className="h-px flex-1 bg-ink-200" />{t('demo_accounts')}<span className="h-px flex-1 bg-ink-200" /></div>
-              <div className="grid gap-2">
-                {portal.demo.map((d) => (
-                  <button key={d.email} onClick={() => signIn(d.email, DEMO_PASSWORD)} disabled={!!busy}
-                    className="flex items-center gap-3 rounded-2xl border border-ink-200 bg-white px-4 py-3 text-start transition hover:border-copper-400 hover:shadow-[var(--shadow-card)] disabled:opacity-60">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl text-ink-800" style={{ background: portal.accentSoft }}><portal.icon className="size-5" /></span>
-                    <span className="min-w-0 flex-1"><span className="block font-medium">{d.label[L]}</span><span className="block truncate text-xs text-ink-400" dir="ltr">{d.email}</span></span>
-                    {busy === d.email ? <Loader2 className="size-4 animate-spin" /> : <ArrowLeft className="size-4 text-ink-300 ltr:rotate-180" />}
-                  </button>
-                ))}
+        <div className="relative z-10 my-auto max-w-xl">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full glass px-3 py-1 text-xs text-copper-300"><span className="size-1.5 rounded-full bg-copper-400" />{t('app_tag')}</div>
+          <h1 className="text-[56px] font-bold leading-[1.1] tracking-tight">{t('login_sub')}<span className="text-copper-400">.</span></h1>
+          <p className="mt-5 max-w-md text-lg text-white/60">{t('one_login_sub')}</p>
+          <div className="mt-10 grid max-w-lg grid-cols-2 gap-2.5">
+            {PORTALS.map((p) => (
+              <div key={p.key} className="flex items-center gap-3 rounded-2xl glass px-3.5 py-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl" style={{ background: p.accentSoft, color: p.accent }}><p.icon className="size-[18px]" /></span>
+                <span className="min-w-0"><span className="block truncate text-[13px] font-semibold">{p.name[L]}</span><span className="block truncate text-[11px] text-white/45">{p.tagline[L]}</span></span>
               </div>
-              <p className="mt-3 text-center text-xs text-ink-400">{t('demo_hint')}</p>
+            ))}
+          </div>
+        </div>
+        <div className="text-xs text-white/35">© {new Date().getFullYear()} Altanfeethi</div>
+        <div className="pointer-events-none absolute -bottom-48 -end-40 size-[620px] rounded-full border border-copper-500/15" />
+        <div className="pointer-events-none absolute -bottom-28 -end-24 size-[420px] rounded-full border border-copper-500/20" />
+      </aside>
+
+      {/* form side */}
+      <main className="ios-bg relative flex min-h-dvh flex-col">
+        <header className="flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),1rem)] lg:hidden">
+          <span className="flex items-center gap-2"><Emblem className="h-8" /><span className="text-[15px] font-semibold">{t('app_name')}</span></span><LangToggle compact />
+        </header>
+        <div className="flex flex-1 items-start justify-center px-5 py-8 sm:items-center sm:py-12">
+          <div className="anim-slide w-full max-w-[420px]">
+            {member && (
+              <button onClick={() => nav(next!)} className="press mb-5 inline-flex items-center gap-1.5 text-[14px] font-medium text-copper-700"><ArrowLeft className="size-4 ltr:rotate-180" />{t('back_to_table')}</button>
+            )}
+            <h2 className="text-[34px] font-bold leading-tight tracking-tight">{member ? t('member_login') : t('sign_in')}</h2>
+            <p className="mt-1.5 text-[15px] text-ink-500">{member ? t('member_login_hint') : t('one_login_hint')}</p>
+
+            <form className="mt-7 overflow-hidden rounded-[22px] bg-white shadow-[var(--shadow-card)]" onSubmit={(e) => { e.preventDefault(); signIn(email, password) }}>
+              <label className="flex items-center gap-3 px-4">
+                <Mail className="size-[18px] shrink-0 text-ink-400" />
+                <input required type="email" inputMode="email" autoComplete="username" dir="ltr" placeholder={t('email')} value={email} onChange={(e) => setEmail(e.target.value)}
+                  className="h-14 w-full bg-transparent text-[16px] outline-none placeholder:text-ink-400" />
+              </label>
+              <div className="ms-12 h-px bg-ink-100" />
+              <label className="flex items-center gap-3 px-4">
+                <Lock className="size-[18px] shrink-0 text-ink-400" />
+                <input required type={show ? 'text' : 'password'} autoComplete="current-password" dir="ltr" placeholder={t('password')} value={password} onChange={(e) => setPassword(e.target.value)}
+                  className="h-14 w-full bg-transparent text-[16px] outline-none placeholder:text-ink-400" />
+                <button type="button" onClick={() => setShow(!show)} className="press grid size-9 place-items-center rounded-full text-ink-400" aria-label="show">{show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}</button>
+              </label>
+              <div className="p-3 pt-1">
+                <button type="submit" disabled={!!busy} className="press brand-gradient flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[17px] font-semibold text-white shadow-[0_8px_22px_rgb(162_84_54/.35)] disabled:opacity-70">
+                  {busy === email.trim() && busy ? <Loader2 className="size-5 animate-spin" /> : t('continue')}
+                </button>
+              </div>
+            </form>
+            <p className="mt-3 px-1 text-[13px] text-ink-500">{t('forgot_contact_admin')}</p>
+
+            {!member && (
+              <div className="mt-6 flex items-center gap-3 rounded-[22px] bg-ink-900 p-4 text-white">
+                <span className="grid size-11 shrink-0 place-items-center rounded-2xl brand-gradient"><QrCode className="size-5" /></span>
+                <span className="min-w-0"><span className="block text-[15px] font-semibold">{t('guest_q')}</span><span className="block text-[13px] text-white/60">{t('guest_no_account')}</span></span>
+              </div>
+            )}
+
+            {/* demo */}
+            <div className="mt-8">
+              <button onClick={() => setDemoOpen(!demoOpen)} className="press flex w-full items-center justify-between px-1 text-[13px] font-semibold uppercase tracking-wide text-ink-500">
+                {t('demo_accounts')}<ChevronDown className={cx('size-4 transition', demoOpen && 'rotate-180')} />
+              </button>
+              {demoOpen && (
+                <div className="anim-pop mt-2 overflow-hidden rounded-[22px] bg-white shadow-[var(--shadow-card)]">
+                  {member ? (
+                    <DemoRow name={MEMBER_DEMO.name} sub={`${t('member')} · ${MEMBER_DEMO.fr}`} accent="#CE7A5B" soft="rgba(206,122,91,.16)" Icon={Emblem} busy={busy === MEMBER_DEMO.email}
+                      onClick={() => signIn(MEMBER_DEMO.email, DEMO_PASSWORD)} />
+                  ) : groups.map(({ p, list }, gi) => (
+                    <div key={p.key} className={cx(gi > 0 && 'border-t border-ink-100')}>
+                      <div className="px-4 pb-1 pt-3 text-[11px] font-semibold text-ink-400">{p.name[L]}</div>
+                      {list.map((d) => (
+                        <DemoRow key={d.email} name={d.name} sub={d.where ? d.where[L] : d.email} accent={p.accent} soft={p.accentSoft} Icon={p.icon} busy={busy === d.email}
+                          onClick={() => signIn(d.email, DEMO_PASSWORD)} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="mt-2 px-1 text-[12px] text-ink-400">{t('demo_hint')} · <span dir="ltr">Demo@2026</span></p>
             </div>
           </div>
         </div>
+      </main>
+    </div>
+  )
+}
+
+function DemoRow({ name, sub, accent, soft, Icon, busy, onClick }: { name: string; sub: string; accent: string; soft: string; Icon: any; busy: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="press flex w-full items-center gap-3 px-4 py-2.5 text-start transition hover:bg-ink-50">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl" style={{ background: soft, color: accent }}><Icon className="size-[18px]" /></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{name}</span><span className="block truncate text-[12px] text-ink-400">{sub}</span></span>
+      {busy ? <Loader2 className="size-4 animate-spin text-ink-400" /> : <ArrowLeft className="size-4 text-ink-300 ltr:rotate-180" />}
+    </button>
+  )
+}
+
+/** Shown if a member account ends up outside a table: guests only order from the table link. */
+export function GuestOnly() {
+  const { t } = useI18n()
+  const { signOut, profile } = useAuth()
+  if (profile && profile.role !== 'customer') return <Navigate to={homeFor(profile.role)} replace />
+  return (
+    <div className="ios-bg flex min-h-dvh items-center justify-center p-6">
+      <div className="anim-pop w-full max-w-sm text-center">
+        <div className="mx-auto grid size-20 place-items-center rounded-[26px] brand-gradient text-white shadow-[var(--shadow-card)]"><QrCode className="size-9" /></div>
+        <h1 className="mt-6 text-[28px] font-bold tracking-tight">{t('guest_q')}</h1>
+        <p className="mt-2 text-[15px] text-ink-500">{t('guest_scan_hint')}</p>
+        <button onClick={signOut} className="press mt-8 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-[15px] font-semibold shadow-[var(--shadow-card)]"><LogOut className="size-4" />{t('sign_out')}</button>
+        <div className="mt-4"><Link to="/" className="text-[13px] text-ink-500">{t('staff_sign_in')}</Link></div>
       </div>
     </div>
   )
 }
+
+export { portalForRole }

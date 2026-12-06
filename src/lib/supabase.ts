@@ -20,7 +20,7 @@ export function errKey(e: unknown): string {
   if (m.includes('Invalid login')) return 'err_login'
   if (m.includes('out_of_stock')) return 'err_out_of_stock'
   for (const c of ['INVALID_MOBILE', 'TOO_MANY_ATTEMPTS', 'GUEST_NOT_FOUND', 'OTP_INVALID', 'OTP_EXPIRED', 'OTP_ALREADY_USED']) if (m.includes(c)) return `err_${c}`
-  const known = ['table_not_found', 'lounge_not_found', 'lounge_on_foodics', 'not_checked_in', 'guest_not_verified', 'waiter_request_active', 'already_taken',
+  const known = ['email_taken', 'invalid_email', 'terminal_required', 'cannot_change_self', 'guests_have_no_accounts', 'signup_disabled', 'table_not_found', 'lounge_not_found', 'lounge_on_foodics', 'not_checked_in', 'guest_not_verified', 'waiter_request_active', 'already_taken',
     'invalid_code', 'invalid_mobile', 'contact_not_found', 'invalid_contact', 'session_expired', 'invalid_membership_qr', 'fr_not_found', 'zone_has_tables',
     'table_has_open_orders', 'table_has_history', 'terminal_deactivate_only', 'lounge_has_zones', 'not_allowed_terminal', 'zones_required', 'invalid_shift_time',
     'waiter_inactive', 'email_taken', 'weak_password', 'empty_order']
