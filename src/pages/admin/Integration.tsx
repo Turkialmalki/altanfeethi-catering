@@ -5,22 +5,24 @@ import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useAuth } from '../../lib/auth'
 import { useQuery, useRealtime } from '../../lib/hooks'
+import FacadeMonitor from './FacadeMonitor'
 import { fmtDateTime, fmtTime } from '../../lib/format'
 import { Badge, Button, Card, Field, Input, PageHeader, Select, Stat, Table, Tabs, Td, Toggle, cx } from '../../components/ui'
 
 /** Integration with ALTANFEETHI: pushed events (idempotent, order-safe), CRM records, Foodics id mapping, API contract, reporting feed and audit. */
 export default function Integration() {
-  const { t } = useI18n()
-  const [tab, setTab] = useState<'events' | 'api' | 'mapping' | 'reports' | 'messages' | 'audit'>('events')
+  const { t, lang } = useI18n()
+  const [tab, setTab] = useState<'facade' | 'events' | 'api' | 'mapping' | 'reports' | 'messages' | 'audit'>('facade')
   return (
     <div>
       <PageHeader title={t('nav_integration')} sub={t('integration_sub')} actions={<Tabs value={tab} onChange={setTab} items={[
-        { value: 'events', label: t('pushed_events') }, { value: 'api', label: t('api_contract') }, { value: 'mapping', label: t('id_mapping') }, { value: 'reports', label: t('reporting_feed') }, { value: 'messages', label: t('sms_push') }, { value: 'audit', label: t('audit_log') },
+        { value: 'facade', label: lang === 'ar' ? 'بديل Foodics' : 'Foodics facade' }, { value: 'events', label: t('pushed_events') }, { value: 'api', label: t('api_contract') }, { value: 'mapping', label: t('id_mapping') }, { value: 'reports', label: t('reporting_feed') }, { value: 'messages', label: t('sms_push') }, { value: 'audit', label: t('audit_log') },
       ]} />} />
       {tab === 'events' && <Events />}
       {tab === 'api' && <ApiContract />}
       {tab === 'mapping' && <Mapping />}
       {tab === 'reports' && <Reports />}
+      {tab === 'facade' && <FacadeMonitor />}
       {tab === 'messages' && <Messages />}
       {tab === 'audit' && <Audit />}
     </div>
