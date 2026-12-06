@@ -51,9 +51,9 @@ export default function Login() {
   const groups = PORTALS.map((p) => ({ p, list: DEMO_ACCOUNTS.filter((d) => p.roles.includes(d.role)) })).filter((g) => g.list.length)
 
   return (
-    <div className="min-h-dvh bg-ink-950 lg:grid lg:grid-cols-[1.1fr_1fr]">
+    <div className="min-h-dvh bg-ink-950 lg:grid lg:grid-cols-[1.1fr_1fr] lg:items-start">
       {/* brand side */}
-      <aside className="hero-dark relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col">
+      <aside className="hero-dark relative hidden overflow-hidden p-12 text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
         <div className="flex items-center justify-between"><Logo className="h-14" /><LangToggle dark /></div>
         <div className="relative z-10 my-auto max-w-xl">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full glass px-3 py-1 text-xs text-copper-300"><span className="size-1.5 rounded-full bg-copper-400" />{t('app_tag')}</div>
