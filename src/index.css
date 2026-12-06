@@ -1,0 +1,189 @@
+@import "tailwindcss";
+@import "@fontsource/readex-pro/arabic-300.css";
+@import "@fontsource/readex-pro/arabic-400.css";
+@import "@fontsource/readex-pro/arabic-500.css";
+@import "@fontsource/readex-pro/arabic-600.css";
+@import "@fontsource/readex-pro/arabic-700.css";
+@import "@fontsource/readex-pro/latin-300.css";
+@import "@fontsource/readex-pro/latin-400.css";
+@import "@fontsource/readex-pro/latin-500.css";
+@import "@fontsource/readex-pro/latin-600.css";
+@import "@fontsource/readex-pro/latin-700.css";
+
+/* =========================================================
+   Altanfeethi Design Tokens
+   Extracted from altanfeethi.com.sa:
+   charcoal #1D262D / #293138 / #1C252C, copper #CE7A5B / #A25436,
+   blush #F5EAE7, logo gradient #813A1F → #955536 → #C48063.
+   Brand typeface URW Geometric Arabic → substituted with Readex Pro.
+   ========================================================= */
+
+/* Altanfeethi brand typeface (same as altanfeethi.com.sa). Files go in /public/fonts; Readex Pro is the fallback until they are added. */
+@font-face { font-family: "URW Geometric Arabic"; font-weight: 200; font-display: swap; src: local("URWGeometricArabic-ExtraLight"), url("/fonts/URWGeometricArabic-ExtraLight.woff2") format("woff2"); }
+@font-face { font-family: "URW Geometric Arabic"; font-weight: 400; font-display: swap; src: local("URWGeometricArabic-Regular"), url("/fonts/URWGeometricArabic-Regular.woff2") format("woff2"); }
+@font-face { font-family: "URW Geometric Arabic"; font-weight: 700; font-display: swap; src: local("URWGeometricArabic-Bold"), url("/fonts/URWGeometricArabic-Bold.woff2") format("woff2"); }
+@font-face { font-family: "URW Geometric"; font-weight: 400; font-display: swap; unicode-range: U+0000-024F; src: local("URWGeometric-Regular"), url("/fonts/URWGeometric-Regular.woff2") format("woff2"); }
+@font-face { font-family: "URW Geometric"; font-weight: 700; font-display: swap; unicode-range: U+0000-024F; src: local("URWGeometric-Bold"), url("/fonts/URWGeometric-Bold.woff2") format("woff2"); }
+
+@theme {
+  --font-sans: "URW Geometric", "URW Geometric Arabic", "Readex Pro", -apple-system, system-ui, sans-serif;
+
+  --color-ink-950: #12181d;
+  --color-ink-900: #1c252c;
+  --color-ink-850: #1d262d;
+  --color-ink-800: #293138;
+  --color-ink-700: #364049;
+  --color-ink-600: #4b5660;
+  --color-ink-500: #6b7680;
+  --color-ink-400: #949ca3;
+  --color-ink-300: #c1c6ca;
+  --color-ink-200: #e1e3e5;
+  --color-ink-100: #eff0f1;
+
+  --color-copper-900: #6a2e18;
+  --color-copper-800: #813a1f;
+  --color-copper-700: #a25436;
+  --color-copper-600: #b8663f;
+  --color-copper-500: #ce7a5b;
+  --color-copper-400: #d99478;
+  --color-copper-300: #e5b29d;
+  --color-copper-200: #efd0c3;
+
+  --color-blush-50: #fbf7f5;
+  --color-blush-100: #f5eae7;
+  --color-blush-200: #ead6ce;
+  --color-sand-400: #d2aea0;
+
+  --color-success-600: #2f7d5b;
+  --color-success-100: #e1f1e9;
+  --color-warning-600: #b7791f;
+  --color-warning-100: #fbefd9;
+  --color-danger-600: #c2412d;
+  --color-danger-100: #fbe4df;
+  --color-info-600: #2f6690;
+  --color-info-100: #e0ecf5;
+
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
+
+  --shadow-card: 0 1px 2px rgb(28 37 44 / 0.04), 0 4px 16px rgb(28 37 44 / 0.06);
+  --shadow-pop: 0 12px 40px rgb(28 37 44 / 0.18);
+  --shadow-glow: 0 8px 24px rgb(206 122 91 / 0.35);
+
+  --animate-fade-up: fade-up 0.35s cubic-bezier(.2,.8,.2,1) both;
+  --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+}
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgb(206 122 91 / .55); } 100% { box-shadow: 0 0 0 14px rgb(206 122 91 / 0); } }
+@keyframes shimmer { from { background-position: -400px 0; } to { background-position: 400px 0; } }
+
+:root { color-scheme: light; }
+html, body, #root { height: 100%; }
+body {
+  font-family: var(--font-sans);
+  background: var(--color-blush-50);
+  color: var(--color-ink-900);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+.num { font-variant-numeric: tabular-nums; }
+
+@utility brand-gradient {
+  background: linear-gradient(120deg, #813a1f 0%, #955536 28%, #c48063 50%, #ac6c4c 65%, #955536 82%, #813a1f 100%);
+}
+.brand-text {
+  background: linear-gradient(120deg, #a25436, #ce7a5b 45%, #e5b29d 60%, #ce7a5b 75%, #a25436);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-dark {
+  background:
+    radial-gradient(1200px 400px at 85% -10%, rgb(206 122 91 / .28), transparent 60%),
+    radial-gradient(800px 300px at 0% 110%, rgb(129 58 31 / .35), transparent 60%),
+    linear-gradient(180deg, #1d262d, #12181d);
+}
+.glass { background: rgb(255 255 255 / .08); backdrop-filter: blur(14px); border: 1px solid rgb(255 255 255 / .14); }
+.skeleton {
+  background: linear-gradient(90deg, #eee6e2 0px, #f8f2ef 120px, #eee6e2 240px);
+  background-size: 800px 100%; animation: var(--animate-shimmer); border-radius: 10px;
+}
+.scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgb(28 37 44 / .18); border-radius: 9px; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+[dir="rtl"] .flip-rtl { transform: scaleX(-1); }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  @page { margin: 12mm; }
+}
+
+/* =========================================================
+   iOS / Revolut layer — large titles, frosted bars, sheets,
+   springy press states, segmented controls, grouped lists.
+   ========================================================= */
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { 0% { opacity: 0; transform: scale(.92); } 60% { opacity: 1; transform: scale(1.02); } 100% { transform: none; } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+[dir="rtl"] .anim-slide { animation-name: slide-in-rtl; }
+@keyframes slide-in-rtl { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@keyframes ring-pulse { 0% { box-shadow: 0 0 0 0 rgb(206 122 91 / .45); } 100% { box-shadow: 0 0 0 18px rgb(206 122 91 / 0); } }
+@keyframes check-draw { from { stroke-dashoffset: 48; } to { stroke-dashoffset: 0; } }
+@keyframes flash-bg { 0%, 100% { background-color: transparent; } 50% { background-color: rgb(206 122 91 / .18); } }
+
+.anim-sheet { animation: sheet-up .42s cubic-bezier(.32,.72,0,1) both; }
+.anim-fade { animation: fade-in .25s ease both; }
+.anim-pop { animation: pop-in .45s cubic-bezier(.2,.9,.25,1.2) backwards; }
+.anim-slide { animation: slide-in .35s cubic-bezier(.2,.8,.2,1) backwards; }
+.anim-ring { animation: ring-pulse 1.8s ease-out infinite; }
+.anim-flash { animation: flash-bg 1.1s ease 3; }
+.check-draw path { stroke-dasharray: 48; animation: check-draw .5s .15s ease-out both; }
+
+.ios-bg { background: #f2efed; }
+.ios-bar { background: rgb(250 248 247 / .72); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+.ios-dock { background: rgb(255 255 255 / .78); backdrop-filter: saturate(180%) blur(24px); -webkit-backdrop-filter: saturate(180%) blur(24px); box-shadow: 0 10px 40px rgb(28 37 44 / .14), inset 0 0 0 1px rgb(255 255 255 / .6); }
+.ios-card { background: #fff; border-radius: 22px; box-shadow: 0 1px 2px rgb(28 37 44 / .04), 0 8px 24px rgb(28 37 44 / .05); }
+.ios-group { background: #fff; border-radius: 18px; overflow: hidden; }
+.ios-group > * + * { border-top: .5px solid rgb(60 60 67 / .14); }
+.ios-large-title { font-size: 32px; line-height: 1.12; font-weight: 700; letter-spacing: -.02em; }
+.press { transition: transform .18s cubic-bezier(.2,.8,.2,1), filter .18s; }
+.press:active { transform: scale(.965); filter: brightness(.97); }
+.revolut-hero {
+  background:
+    radial-gradient(520px 260px at 90% -20%, rgb(229 178 157 / .55), transparent 60%),
+    radial-gradient(420px 240px at -10% 120%, rgb(129 58 31 / .65), transparent 60%),
+    linear-gradient(150deg, #1c252c 0%, #293138 55%, #3a2a22 100%);
+}
+.copper-glow { box-shadow: 0 14px 34px rgb(206 122 91 / .38); }
+.hairline { border-color: rgb(60 60 67 / .12); }
+.otp-box { width: 56px; height: 64px; border-radius: 16px; text-align: center; font-size: 26px; font-weight: 600; background: #fff; border: 1.5px solid rgb(60 60 67 / .14); outline: none; transition: border-color .2s, box-shadow .2s; }
+.otp-box:focus { border-color: var(--color-copper-500); box-shadow: 0 0 0 4px rgb(206 122 91 / .15); }
+
+/* ---------- smoothness & native feel ---------- */
+html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; }
+body { -moz-osx-font-smoothing: grayscale; overscroll-behavior-y: none; }
+main, .overflow-y-auto { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scroll-behavior: smooth; }
+button, a, [role="button"] { touch-action: manipulation; }
+input, select, textarea { font-size: max(16px, 1em); }            /* stops iOS zooming into fields */
+:focus-visible { outline: 2px solid var(--color-copper-500); outline-offset: 2px; border-radius: 8px; }
+img { -webkit-user-drag: none; }
+/* brand display weight, like altanfeethi.com.sa headings */
+.ios-large-title { font-weight: 700; }
+@media (min-width: 768px) { .ios-large-title { font-size: 38px; } }
+@media (hover: hover) { .ios-card.press:hover { box-shadow: 0 2px 4px rgb(28 37 44 / .05), 0 14px 34px rgb(28 37 44 / .09); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* floating-label inputs (sign-in) */
+.float-input { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; outline: none; padding-top: 18px; font-size: 16px; color: var(--color-ink-900); }
+[dir="rtl"] .float-input { text-align: right; }
+.float-label { position: absolute; inset-inline-start: .75rem; top: 50%; transform: translateY(-50%); font-size: 16px; color: var(--color-ink-400); pointer-events: none; transition: all .18s cubic-bezier(.2,.8,.2,1); }
+.float-input:focus ~ .float-label, .float-input:not(:placeholder-shown) ~ .float-label { top: 14px; transform: none; font-size: 12px; font-weight: 600; color: var(--color-ink-500); }
+.float-input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #fff inset; }
+
+/* fields draw their own focus ring; avoid a second outline inside them */
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
