@@ -121,17 +121,11 @@ export default function Login() {
                   <Person name={MEMBER_DEMO.name} sub={MEMBER_DEMO.fr} accent="#CE7A5B" Icon={QrCode} busy={busy === MEMBER_DEMO.email} onClick={() => signIn(MEMBER_DEMO.email, DEMO_PASSWORD)} />
                 </div>
               ) : (
-                <div className="mt-3 space-y-4">
-                  {groups.map(({ p, list }) => (
-                    <div key={p.key}>
-                      <div className="mb-2 flex items-center gap-2 px-1 text-[12px] font-semibold text-ink-500">
-                        <span className="size-2 rounded-full" style={{ background: p.accent }} />{p.name[L]}
-                      </div>
-                      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-                        {list.map((d) => <Person key={d.email} name={d.name} sub={d.where ? d.where[L] : p.name[L]} accent={p.accent} Icon={p.icon} busy={busy === d.email} onClick={() => signIn(d.email, DEMO_PASSWORD)} />)}
-                      </div>
-                    </div>
-                  ))}
+                <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                  {groups.flatMap(({ p, list }) => list.map((d) => (
+                    <Person key={d.email} name={d.name} sub={d.where ? `${p.name[L]} · ${d.where[L].split(' · ')[0]}` : p.name[L]} accent={p.accent} Icon={p.icon}
+                      busy={busy === d.email} onClick={() => signIn(d.email, DEMO_PASSWORD)} />
+                  )))}
                 </div>
               )}
             </section>
