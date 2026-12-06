@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { UtensilsCrossed, ShoppingBag, ReceiptText, Smartphone, UserRound, ChevronLeft, MapPin, ShieldCheck, Plane, QrCode, LogOut, MessageSquareText, BellRing, X } from 'lucide-react'
+import { UtensilsCrossed, ShoppingBag, ReceiptText, Smartphone, UserRound, ChevronLeft, ScanLine, BellRing as Bell, CheckCircle2, MapPin, ShieldCheck, Plane, QrCode, LogOut, MessageSquareText, BellRing, X } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useAuth } from '../../lib/auth'
@@ -16,7 +16,7 @@ import {
 } from './shared'
 
 type Info = { table_id: string; code: string; label: string; zone: { name_ar: string; name_en: string }; lounge: { name_ar: string; name_en: string; provider: string }; terminal: { name_ar: string; name_en: string } }
-type Step = 'loading' | 'error' | 'welcome' | 'mobile' | 'pick' | 'otp' | 'blocked' | 'app'
+type Step = 'loading' | 'error' | 'welcome' | 'browse' | 'mobile' | 'pick' | 'otp' | 'blocked' | 'app'
 
 /** Catering web link: /t/:code from the table's NFC tag or QR code. No skip — every request is tied to a contact. */
 export default function WebLink() {
@@ -36,6 +36,8 @@ export default function WebLink() {
   const [otp, setOtp] = useState(['', '', '', ''])
   const [busy, setBusy] = useState(false)
   const boxes = useRef<(HTMLInputElement | null)[]>([])
+  const [intent, setIntent] = useState<'order' | 'call' | null>(null)
+  const pendingKey = `wl-pending-cart-${code.toLowerCase()}`
 
   useEffect(() => {
     (async () => {
@@ -97,7 +99,8 @@ export default function WebLink() {
     </div>
   )
 
-  if (step === 'app' && token) return <GuestApp token={token} onExpired={() => { try { localStorage.removeItem(storeKey) } catch { /* ignore */ } setToken(null); setStep('welcome') }} />
+  if (step === 'browse' && info) return <BrowseMenu code={code} info={info} pendingKey={pendingKey} onBack={() => setStep('welcome')} onVerify={() => { setIntent('order'); setStep('mobile') }} />
+  if (step === 'app' && token) return <GuestApp token={token} pendingKey={pendingKey} startOnCall={intent === 'call'} onExpired={() => { try { localStorage.removeItem(storeKey) } catch { /* ignore */ } setToken(null); setStep('welcome') }} />
 
   return (
     <div className="ios-bg min-h-dvh">
@@ -132,23 +135,41 @@ export default function WebLink() {
             <div className="anim-slide flex flex-1 flex-col">
               <div className="mt-2"><TableCard /></div>
               <h1 className="ios-large-title mt-7">{t('wl_welcome')}</h1>
-              <p className="mt-2 text-[15px] text-ink-500">{t('wl_welcome_sub')}</p>
-              <div className="mt-6 space-y-3">
-                <button onClick={() => setStep('mobile')} className="press ios-card flex w-full items-center gap-4 p-4 text-start">
-                  <span className="grid size-12 place-items-center rounded-2xl brand-gradient text-white"><Smartphone className="size-6" /></span>
-                  <span className="flex-1"><span className="block text-[17px] font-semibold">{t('verify_mobile')}</span><span className="block text-[13px] text-ink-500">{t('verify_mobile_sub')}</span></span>
-                  <ChevronLeft className="size-5 text-ink-300 ltr:rotate-180" />
+              <p className="mt-1.5 text-[15px] text-ink-500">{t('wl_browse_sub')}</p>
+              <div className="mt-5 grid grid-cols-3 gap-2 text-center">
+                {[[ScanLine, 'wl_step_scan'], [UtensilsCrossed, 'wl_step_choose'], [CheckCircle2, 'wl_step_served']].map(([I, k], i) => (
+                  <div key={k as string} className="rounded-2xl bg-white/70 px-2 py-3 shadow-sm">
+                    {(() => { const Ico = I as any; return <Ico className={cx('mx-auto size-5', i === 0 ? 'text-success-600' : 'text-copper-600')} /> })()}
+                    <div className="mt-1.5 text-[12px] font-medium leading-tight text-ink-700">{t(k as string)}</div>
+                  </div>
+                ))}
+              </div>
+              <button onClick={() => { haptic(); setStep('browse') }} className="press brand-gradient mt-6 flex h-[58px] w-full items-center justify-center gap-2.5 rounded-[20px] text-[18px] font-semibold text-white shadow-[0_10px_26px_rgb(162_84_54/.35)]">
+                <UtensilsCrossed className="size-5" />{t('wl_browse_menu')}
+              </button>
+              <button onClick={() => { setIntent('call'); setStep('mobile') }} className="press mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-[18px] bg-white text-[16px] font-semibold text-ink-900 shadow-[var(--shadow-card)]">
+                <Bell className="size-5 text-copper-600" />{t('call_waiter')}
+              </button>
+              <div className="mt-6 overflow-hidden rounded-[20px] bg-white shadow-[var(--shadow-card)]">
+                <button onClick={() => { setIntent(null); setStep('mobile') }} className="press flex w-full items-center gap-3 px-4 py-3.5 text-start">
+                  <span className="grid size-9 place-items-center rounded-xl bg-blush-100 text-copper-700"><Smartphone className="size-[18px]" /></span>
+                  <span className="flex-1"><span className="block text-[15px] font-semibold">{t('verify_mobile')}</span><span className="block text-[12px] text-ink-500">{t('verify_mobile_sub')}</span></span>
+                  <ChevronLeft className="size-4 text-ink-300 ltr:rotate-180" />
                 </button>
-                <button onClick={() => { sessionStorage.setItem('member_table', code || ''); nav(`/login?member=1&next=/t/${code}`) }} className="press ios-card flex w-full items-center gap-4 p-4 text-start">
-                  <span className="grid size-12 place-items-center rounded-2xl bg-ink-900 text-white"><UserRound className="size-6" /></span>
-                  <span className="flex-1"><span className="block text-[17px] font-semibold">{t('member_login')}</span><span className="block text-[13px] text-ink-500">{t('member_login_sub')}</span></span>
-                  <ChevronLeft className="size-5 text-ink-300 ltr:rotate-180" />
+                <div className="ms-16 h-px bg-ink-100" />
+                <button onClick={() => { sessionStorage.setItem('member_table', code || ''); nav(`/login?member=1&next=/t/${code}`) }} className="press flex w-full items-center gap-3 px-4 py-3.5 text-start">
+                  <span className="grid size-9 place-items-center rounded-xl bg-ink-900 text-white"><UserRound className="size-[18px]" /></span>
+                  <span className="flex-1"><span className="block text-[15px] font-semibold">{t('member_login')}</span><span className="block text-[12px] text-ink-500">{t('member_login_sub')}</span></span>
+                  <ChevronLeft className="size-4 text-ink-300 ltr:rotate-180" />
                 </button>
               </div>
               <div className="mt-auto flex items-center justify-center gap-1.5 pt-8 text-[12px] text-ink-400"><ShieldCheck className="size-4" />{t('wl_contact_note')}</div>
             </div>
           )}
 
+          {step === 'mobile' && intent && (
+            <div className="anim-pop mb-1 mt-2 flex items-center gap-2 rounded-2xl bg-blush-100 px-3.5 py-2.5 text-[13px] font-medium text-copper-800"><ShieldCheck className="size-4" />{t(intent === 'order' ? 'wl_verify_to_order' : 'wl_verify_to_call')}</div>
+          )}
           {step === 'mobile' && (
             <div className="anim-slide flex flex-1 flex-col">
               <h1 className="ios-large-title mt-4">{t('your_mobile')}</h1>
@@ -202,12 +223,18 @@ export default function WebLink() {
 
 type GTab = 'menu' | 'cart' | 'orders'
 /** The catering experience once the guest is verified: menu, cart, order tracking and call waiter. Status updates show on the page only. */
-export function GuestApp({ token, onExpired, embedded }: { token: string; onExpired: () => void; embedded?: boolean }) {
+export function GuestApp({ token, onExpired, embedded, pendingKey, startOnCall }: { token: string; onExpired: () => void; embedded?: boolean; pendingKey?: string; startOnCall?: boolean }) {
   const { t, lang, pick } = useI18n()
   const { state, error, reload } = useGuestState(token)
   const menu = useGuestMenu(token)
-  const [tab, setTab] = useState<GTab>('menu')
-  const [cart, setCart] = useState<GLine[]>(() => { try { return JSON.parse(localStorage.getItem(`cart-${token}`) || '[]') } catch { return [] } })
+  const pending = (() => { try { return pendingKey ? JSON.parse(localStorage.getItem(pendingKey) || '[]') as GLine[] : [] } catch { return [] } })()
+  const [tab, setTab] = useState<GTab>(pending.length ? 'cart' : 'menu')
+  const [cart, setCart] = useState<GLine[]>(() => {
+    let c: GLine[] = []
+    try { c = JSON.parse(localStorage.getItem(`cart-${token}`) || '[]') } catch { /* ignore */ }
+    if (pending.length) { pending.forEach((l) => { c = mergeLine(c, l) }); try { localStorage.removeItem(pendingKey!) } catch { /* ignore */ } }
+    return c
+  })
   const [note, setNote] = useState('')
   const [sending, setSending] = useState(false)
   const [placed, setPlaced] = useState<{ number: string } | null>(null)
@@ -233,6 +260,8 @@ export function GuestApp({ token, onExpired, embedded }: { token: string; onExpi
     if (error) return toast.error(t(errKey(error)))
     haptic(30); toast.success(t('ntf_waiter_wait')); reload()
   }
+  const autoCalled = useRef(false)
+  useEffect(() => { if (startOnCall && !autoCalled.current && state) { autoCalled.current = true; if (!state.waiter_request || ['completed', 'cancelled'].includes((state.waiter_request as any).status)) call() } }, [startOnCall, state]) // eslint-disable-line react-hooks/exhaustive-deps
   const cancelWr = async (id: string) => { const { error } = await supabase.rpc('wl_cancel_waiter', { p_token: token, p_id: id }); if (error) toast.error(t(errKey(error))); reload() }
   const cancelOrder = async (id: string) => { const { error } = await supabase.rpc('wl_cancel_order', { p_token: token, p_order: id }); if (error) toast.error(t(errKey(error))); reload() }
   const reorder = (o: GOrder) => {
@@ -357,6 +386,40 @@ function NotifyMeCard({ token, embedded }: { token: string; embedded?: boolean }
         <div className="min-w-0 flex-1"><div className="text-[14px] font-semibold leading-snug">{t('wl_notify_title')}</div><div className="text-[12px] text-white/65">{needsInstall() ? t('push_install_hint') : t('wl_notify_sub')}</div></div>
         {!needsInstall() && <button onClick={on} className="press rounded-full bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-900">{t('allow')}</button>}
         <button onClick={hide} aria-label="close" className="press grid size-7 place-items-center rounded-full text-white/60"><X className="size-4" /></button>
+      </div>
+    </div>
+  )
+}
+
+/** Browse-first (scan → menu at once, like qlub): guests fill a cart, and verify only when they send it. */
+function BrowseMenu({ code, info, pendingKey, onBack, onVerify }: { code: string; info: Info; pendingKey: string; onBack: () => void; onVerify: () => void }) {
+  const { t, pick } = useI18n()
+  const menu = useGuestMenu(null, code)
+  const [cart, setCart] = useState<GLine[]>(() => { try { return JSON.parse(localStorage.getItem(pendingKey) || '[]') } catch { return [] } })
+  useEffect(() => { try { localStorage.setItem(pendingKey, JSON.stringify(cart)) } catch { /* ignore */ } }, [cart, pendingKey])
+  const count = cart.reduce((s, l) => s + l.qty, 0)
+  const total = cart.reduce((s, l) => s + lineTotal(l), 0)
+  return (
+    <div className="ios-bg flex h-dvh flex-col">
+      <header className="mx-auto flex w-full max-w-6xl items-center gap-2 px-5 pb-1 pt-[max(env(safe-area-inset-top),1rem)] md:px-8">
+        <button onClick={onBack} className="press grid size-9 place-items-center rounded-full bg-white shadow-sm"><ChevronLeft className="size-5 ltr:rotate-180" /></button>
+        <span className="rounded-full bg-ink-900 px-3 py-1.5 text-[13px] font-semibold text-white">{t('table')} {info.label}</span>
+        <span className="truncate text-[13px] text-ink-500">{pick(info.lounge, 'name')}</span>
+        <span className="flex-1" /><LangToggle compact />
+      </header>
+      <main className="flex-1 overflow-y-auto pb-32">
+        <div className="mx-auto w-full max-w-md md:max-w-3xl md:px-4 lg:max-w-6xl">
+          <div className="px-5 pb-3"><h1 className="ios-large-title">{t('menu')}</h1></div>
+          <MenuBrowser items={menu.items} cats={menu.cats} loading={menu.loading} error={menu.error} onRetry={menu.reload}
+            onAdd={(l) => { setCart((c) => mergeLine(c, l)); haptic(); toast.success(`+ ${pick(l.item, 'name')}`, { duration: 900 }) }} />
+        </div>
+      </main>
+      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md px-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+        <button onClick={() => count ? onVerify() : toast.info(t('wl_add_first'))}
+          className={cx('press flex h-[58px] w-full items-center justify-between rounded-[20px] px-4 text-white shadow-[var(--shadow-pop)]', count ? 'bg-ink-900' : 'bg-ink-900/70')}>
+          <span className="flex items-center gap-2.5"><span className="grid size-8 place-items-center rounded-full brand-gradient text-[14px] font-bold num">{count}</span><span className="text-[15px] font-semibold">{t('wl_send_order')}</span></span>
+          <span className="text-[13px] text-white/70">{count ? t('wl_verify_next') : ''} {count ? `· ${(total * 1.15).toFixed(2)}` : ''}</span>
+        </button>
       </div>
     </div>
   )

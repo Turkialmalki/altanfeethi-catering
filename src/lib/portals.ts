@@ -30,15 +30,15 @@ export const portalForRole = (r?: Role | null) => PORTALS.find((p) => r && p.rol
 /** Demo accounts, one per kind of user (password Demo@2026). */
 export const DEMO_ACCOUNTS: { email: string; name: string; role: Role; where?: [string, string] }[] = [
   { email: 'admin@altanfeethi.demo', name: 'أحمد', role: 'admin' },
-  { email: 'manager@altanfeethi.demo', name: 'نورة القحطاني', role: 'manager', where: ['الرياض', 'Riyadh'] },
-  { email: 'manager.jed@altanfeethi.demo', name: 'هيفاء المالكي', role: 'manager', where: ['جدة', 'Jeddah'] },
-  { email: 'caterer@altanfeethi.demo', name: 'لمى العتيبي', role: 'caterer' },
-  { email: 'chef@altanfeethi.demo', name: 'الشيف خالد العتيبي', role: 'chef', where: ['الرياض', 'Riyadh'] },
-  { email: 'chef.jed@altanfeethi.demo', name: 'الشيف سلطان القرني', role: 'chef', where: ['جدة', 'Jeddah'] },
-  { email: 'waiter@altanfeethi.demo', name: 'فهد الدوسري', role: 'waiter', where: ['الرياض · أ، ب', 'Riyadh · A, B'] },
-  { email: 'waiter2@altanfeethi.demo', name: 'سارة الشهري', role: 'waiter', where: ['الرياض · ج', 'Riyadh · C'] },
-  { email: 'waiter3@altanfeethi.demo', name: 'عبدالله الزهراني', role: 'waiter', where: ['جدة', 'Jeddah'] },
-  { email: 'store@altanfeethi.demo', name: 'ماجد السبيعي', role: 'storekeeper' },
-  { email: 'staff@altanfeethi.demo', name: 'يوسف المطيري', role: 'staff' },
+  { email: 'manager@altanfeethi.demo', name: 'نورة', role: 'manager', where: ['الرياض', 'Riyadh'] },
+  { email: 'manager.jed@altanfeethi.demo', name: 'هيفاء', role: 'manager', where: ['جدة', 'Jeddah'] },
+  { email: 'caterer@altanfeethi.demo', name: 'لمى', role: 'caterer' },
+  { email: 'chef@altanfeethi.demo', name: 'خالد', role: 'chef', where: ['الرياض', 'Riyadh'] },
+  { email: 'chef.jed@altanfeethi.demo', name: 'سلطان', role: 'chef', where: ['جدة', 'Jeddah'] },
+  { email: 'waiter@altanfeethi.demo', name: 'فهد', role: 'waiter', where: ['الرياض · أ، ب', 'Riyadh · A, B'] },
+  { email: 'waiter2@altanfeethi.demo', name: 'سارة', role: 'waiter', where: ['الرياض · ج', 'Riyadh · C'] },
+  { email: 'waiter3@altanfeethi.demo', name: 'عبدالله', role: 'waiter', where: ['جدة', 'Jeddah'] },
+  { email: 'store@altanfeethi.demo', name: 'ماجد', role: 'storekeeper' },
+  { email: 'staff@altanfeethi.demo', name: 'يوسف', role: 'staff' },
 ]
-export const MEMBER_DEMO = { email: 'customer@altanfeethi.demo', name: 'سعود الغامدي', fr: 'FR-100245' }
+export const MEMBER_DEMO = { email: 'customer@altanfeethi.demo', name: 'سعود', fr: 'FR-100245' }

@@ -8,7 +8,7 @@ const dict = {
   // auth
   sign_in: ['تسجيل الدخول', 'Sign in'], sign_out: ['تسجيل الخروج', 'Sign out'], sign_up: ['إنشاء حساب', 'Create account'],
   email: ['البريد الإلكتروني', 'Email'], password: ['كلمة المرور', 'Password'], full_name: ['الاسم الكامل', 'Full name'], phone: ['الجوال', 'Phone'],
-  demo_accounts: ['حسابات العرض التجريبي', 'Demo accounts'], demo_hint: ['اضغط على أي دور للدخول مباشرة', 'Tap any role to sign in instantly'],
+  demo_accounts: ['حسابات العرض التجريبي', 'Demo accounts'], demo_hint: ['اضغط على أي شخص للدخول مباشرة', 'Tap anyone to sign in instantly'],
   welcome_back: ['أهلاً بعودتك', 'Welcome back'], login_sub: ['الفارق في كل ضيافة', 'The difference in every hospitality'],
   no_account: ['ليس لديك حساب؟', "Don't have an account?"], have_account: ['لديك حساب؟', 'Already have an account?'],
   send_po: ['إرسال للمورد', 'Send to supplier'],
@@ -334,6 +334,20 @@ const dict = {
   err_cannot_change_self: ['لا يمكنك تغيير دورك أو إيقاف حسابك', 'You can’t change your own role or deactivate yourself'],
   err_guests_have_no_accounts: ['الضيوف لا يحتاجون حسابات', 'Guests don’t need accounts'],
   err_signup_disabled: ['التسجيل الذاتي غير متاح', 'Self sign-up is disabled'],
+  wl_browse_sub: ['امسح، اختر، ويصلك طلبك إلى طاولتك — دون انتظار.', 'Scan, choose, and it comes to your table — no waiting.'],
+  wl_step_scan: ['امسح الرمز', 'Scan'],
+  wl_step_choose: ['اختر من القائمة', 'Choose'],
+  wl_step_served: ['يصلك إلى طاولتك', 'Served at your table'],
+  wl_browse_menu: ['تصفّح القائمة واطلب', 'Browse the menu'],
+  wl_verify_to_order: ['خطوة أخيرة: تحقّق من رقمك لإرسال طلبك', 'Last step: verify your number to send your order'],
+  wl_verify_to_call: ['تحقّق من رقمك ليصلك النادل', 'Verify your number so a waiter can come to you'],
+  wl_send_order: ['إرسال الطلب', 'Send order'],
+  wl_verify_next: ['التحقق ثم الإرسال', 'Verify, then send'],
+  wl_add_first: ['أضف طبقاً أولاً', 'Add a dish first'],
+  print_qr_cards: ['طباعة بطاقات QR', 'Print QR cards'],
+  print_qr_card: ['طباعة بطاقة الطاولة', 'Print table card'],
+  demo_try: ['جرّب بحساب تجريبي', 'Try a demo account'],
+  show_password: ['إظهار كلمة المرور', 'Show password'],
 } as const
 
 export type TKey = keyof typeof dict

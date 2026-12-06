@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { QRCodeSVG } from 'qrcode.react'
+import { TableTent } from '../print/TableCards'
 import { Plus, Building2, MapPin, Pencil, Trash2, Power, QrCode, Nfc, RefreshCw, ArrowLeftRight, ExternalLink, Copy, Armchair, Layers, Boxes, Lock } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
@@ -80,6 +80,7 @@ export default function Lounges() {
                             <span className="flex-1" />
                             <Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />} onClick={() => setEdit({ kind: 'zone', row: z, parent: l.id })}>{t('edit')}</Button>
                             <Button size="sm" variant="ghost" icon={<Trash2 className="size-3.5" />} onClick={() => run(supabase.from('zones').delete().eq('id', z.id), t('deleted'))}>{t('delete')}</Button>
+                            {zt.length > 0 && <Button size="sm" variant="ghost" icon={<QrCode className="size-3.5" />} onClick={() => window.open(`/print/tables?zone=${z.id}`, '_blank')}>{t('print_qr_cards')}</Button>}
                             <Button size="sm" variant="outline" icon={<Plus className="size-3.5" />} onClick={() => setEdit({ kind: 'table', parent: z.id })}>{t('new_table')}</Button>
                           </div>
                           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6">
@@ -166,10 +167,11 @@ function TableModal({ table, zone, onClose, onChanged, onEdit }: { table: DTable
       footer={<>
         <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={del}>{t('delete')}</Button>
         <Button variant="outline" icon={<Pencil className="size-4" />} onClick={onEdit}>{t('edit')}</Button>
-        <Button icon={<RefreshCw className="size-4" />} onClick={reissue}>{t('reissue_code')}</Button>
+        <Button variant="outline" icon={<RefreshCw className="size-4" />} onClick={reissue}>{t('reissue_code')}</Button>
+        <Button icon={<QrCode className="size-4" />} onClick={() => window.open(`/print/tables?table=${table.id}`, '_blank')}>{t('print_qr_card')}</Button>
       </>}>
-      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-        <div className="rounded-3xl bg-white p-4 shadow-[var(--shadow-card)] ring-1 ring-ink-100"><QRCodeSVG value={link} size={176} fgColor="#1c252c" /></div>
+      <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+        <div className="shrink-0 origin-top scale-[.8] sm:-mb-[27mm]"><TableTent row={{ ...table, zones: zone ? { name_ar: zone.name_ar, name_en: zone.name_en, lounges: { name_ar: '', name_en: '' } } : undefined } as any} /></div>
         <div className="min-w-0 flex-1 space-y-3 text-sm">
           <div><div className="text-xs text-ink-500">{t('table_code')} (NFC / QR)</div><div className="font-mono text-2xl font-bold tracking-wider">{table.code}</div><div className="text-xs text-ink-400">{t('issued')} {fmtDateTime(table.code_issued_at, lang)}</div></div>
           <div className="flex items-center gap-2 rounded-xl bg-blush-50 p-2.5"><Nfc className="size-4 shrink-0 text-copper-600" /><span className="truncate font-mono text-xs" dir="ltr">{link}</span>

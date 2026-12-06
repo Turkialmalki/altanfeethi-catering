@@ -1,62 +1,58 @@
-# التنفيذي — Altanfeethi Catering Platform (POC)
+# التنفيذي — Altanfeethi Catering Platform
 
-A working catering system: orders → live kitchen display → stock deduction → VAT invoices,
-plus events/quotes, purchasing, stock counts, staff scheduling and time clock.
-Arabic-first (RTL) with an English toggle, styled on the Altanfeethi brand.
+Standalone catering for Altanfeethi lounges (replaces Foodics, per PBI 50471):
+guests scan a table code to order and call a waiter, the kitchen accepts and prepares, waiters deliver,
+terminal managers run the Catering Portal, and the caterer runs the back office. Arabic-first (RTL) with English.
+
+Live demo: https://altanfeethi-catering.vercel.app
+
+## Get started (VS Code)
+```bash
+git clone https://github.com/Turkialmalki/altanfeethi-catering.git
+cd altanfeethi-catering
+cp .env.example .env.local      # optional — defaults point at the POC backend
+npm install
+npm run dev                     # http://localhost:5173
+code .                          # VS Code will offer the recommended extensions
+```
+Useful scripts: `npm run typecheck`, `npm run build`, `npm run preview`.
+
+## How the code is organised
+| Path | What it is |
+|---|---|
+| `src/pages/Login.tsx` | The single sign-in for every staff role (role decides what opens) |
+| `src/pages/guest/` | Table web link `/t/:code`: browse → verify (OTP / member / shared-mobile name) → order, call waiter, rate |
+| `src/pages/app/Waiter.tsx` | Waiter device: inbox (first to accept owns it), verify guest, deliver |
+| `src/pages/Kds.tsx` | Kitchen display: accept / decline / in progress / ready |
+| `src/pages/admin/` | Catering Portal (terminals, zones, tables, waiters, shifts, service, escalations, audit) and Caterer back office (menu, lounge stock, orders) |
+| `src/pages/print/TableCards.tsx` | Printable QR / NFC table tent cards |
+| `src/lib/` | Supabase client, auth/roles, i18n, push notifications |
+| `supabase/migrations/` | Database schema, security rules (RLS) and all business logic as SQL functions |
+| `supabase/functions/dispatch` | Sends device notifications (Web Push) and SMS |
+| `docs/` | Knowledge-base findings and the integration plan for the wrapper API |
+
+## Accounts (demo password `Demo@2026`)
+Guests have **no accounts** — they use the table link. Staff accounts are created by the admin in *Team → Users*.
+
+| Platform | First name | Email |
+|---|---|---|
+| System administration | أحمد | admin@altanfeethi.demo |
+| Catering Portal (terminal manager) | نورة (Riyadh) · هيفاء (Jeddah) | manager@ · manager.jed@ |
+| Caterer back office | لمى | caterer@ |
+| Kitchen display | خالد (Riyadh) · سلطان (Jeddah) | chef@ · chef.jed@ |
+| Waiter device | فهد · سارة (Riyadh) · عبدالله (Jeddah) | waiter@ · waiter2@ · waiter3@ |
+| Warehouse | ماجد | store@ |
+| Team | يوسف | staff@ |
+
+All emails end in `@altanfeethi.demo`. Member login on the table link: سعود, customer@altanfeethi.demo.
 
 ## Stack
-- **Frontend:** Vite + React 19 + TypeScript + Tailwind v4 (installable PWA for phones)
-- **Backend:** Supabase project `altanfeethi-catering-poc` (`jqolksbjgobfbtstpxtd`, ap-south-1)
-  - Postgres with Row Level Security on every table
-  - Business logic in SQL functions (`place_order`, `set_order_status`, `receive_po`, `auto_reorder`,
-    `apply_stock_count`, `event_requirements`, `accept_quote`, `record_payment`, `zatca_tlv`, …)
-  - Realtime on `orders`, `order_items`, `notifications`, `inventory_items`
+Vite + React 19 + TypeScript + Tailwind v4 (PWA) · Supabase (Postgres + RLS, Realtime, pg_cron, Edge Functions) · Vercel.
 
-## Run locally
-```bash
-npm install
-npm run dev
-```
-The Supabase URL and publishable key default to the POC project (see `src/lib/supabase.ts`);
-override with `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
+## Working as a team
+- Branch from `main` (`feature/…`), open a pull request, and let a teammate review. Vercel builds a preview link for every PR.
+- Database changes: add a new numbered file in `supabase/migrations/` — never edit an applied one.
+- Never commit secrets. `.env*` files are git-ignored (except `.env.example`, which only holds public values).
 
-## Deploy to Vercel
-1. Push this folder to a GitHub repo, then **Vercel → Add New → Project → Import** it
-   (framework: Vite, build `npm run build`, output `dist`). `vercel.json` handles SPA routes.
-2. Or from this folder: `npx vercel --prod`.
-
-## Demo accounts (password `Demo@2026`)
-| Role | Email | Lands on |
-|---|---|---|
-| Admin | admin@altanfeethi.demo | Dashboard |
-| Operations manager | manager@altanfeethi.demo | Dashboard |
-| Chef | chef@altanfeethi.demo | Kitchen display `/kds` |
-| Waiter | waiter@altanfeethi.demo | Waiter app `/app/waiter` |
-| Storekeeper | store@altanfeethi.demo | Inventory |
-| Staff | staff@altanfeethi.demo | Staff app `/app/staff` |
-| Customer | customer@altanfeethi.demo | Customer app `/app/customer` |
-
-The login page has one-tap buttons for each role.
-
-## 5-minute demo script
-1. **Customer** (phone): browse menu → add Lamb Kabsa → *Place order*. Request an event from a package.
-2. **Chef** (`/kds` on a tablet): the customer order appears in the *awaiting acceptance* bar with a sound → Accept.
-3. **Waiter** (phone): pick table T3 → add items with modifiers → *Send to kitchen*. Turn Wi-Fi off and send another: it queues and syncs when back online.
-4. **KDS:** tap items or *Start* → *Bump*. Waiter and customer get live status and a notification.
-5. Stock is deducted automatically from recipes when the order is ready (**Inventory → Movements**).
-6. Waiter: *Mark served* → *Create invoice* → pay with mada → bilingual tax invoice with a ZATCA QR.
-7. **Manager → Events:** open the customer's inquiry → *Create quote* → *Send* → *Accept* (issues invoice).
-   *Ingredient requirements* shows shortages → *Create PO for shortages*.
-8. **Purchasing:** *Auto-reorder* builds POs for everything under reorder level → Send → Receive with batch/expiry (weighted-average cost updates).
-9. **Inventory → Stock counts:** start a count, enter counted quantities, apply → adjustments posted.
-10. **Staff app:** clock in (GPS), claim an open shift, tick a checklist. **Team** shows timesheets to approve.
-
-## Brand
-Tokens are in `src/index.css` (`@theme`): charcoal `#1C252C`/`#293138`, copper `#CE7A5B`/`#A25436`,
-blush `#F5EAE7`, logo gradient `#813A1F → #C48063`. The logo SVG is in `public/brand/`.
-The brand font (URW Geometric Arabic) is commercial; Readex Pro is used as a free substitute.
-
-## Not production-ready yet
-- ZATCA QR is Phase-1 TLV only. Fatoora Phase-2 integration (XML, signing, clearance) is still needed.
-- No online payment gateway. Payments are recorded manually.
-- The mobile app is a PWA. An Expo/React Native build is the next step for the app stores.
+## Next: real systems
+See `docs/integration-wrapper-api.md` for how this connects to the real APIs through a wrapper API, environment by environment.

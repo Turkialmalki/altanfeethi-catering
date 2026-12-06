@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import type React from 'react'
 import { Navigate, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Eye, EyeOff, Loader2, QrCode, ChevronDown, Lock, Mail, LogOut } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, Loader2, QrCode, Lock, Mail, LogOut } from 'lucide-react'
 import { supabase, errKey } from '../lib/supabase'
 import { useI18n } from '../lib/i18n'
 import { useAuth, homeFor, type Role } from '../lib/auth'
@@ -27,8 +28,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
-  const [demoOpen, setDemoOpen] = useState(true)
-  const L = lang === 'ar' ? 0 : 1
+    const L = lang === 'ar' ? 0 : 1
 
   const dest = (r: Role) => (r === 'customer' && member ? next! : homeFor(r))
   if (!loading && session && profile && !busy) return <Navigate to={dest(profile.role)} replace />
@@ -86,24 +86,20 @@ export default function Login() {
             <h2 className="text-[34px] font-bold leading-tight tracking-tight">{member ? t('member_login') : t('sign_in')}</h2>
             <p className="mt-1.5 text-[15px] text-ink-500">{member ? t('member_login_hint') : t('one_login_hint')}</p>
 
-            <form className="mt-7 overflow-hidden rounded-[22px] bg-white shadow-[var(--shadow-card)]" onSubmit={(e) => { e.preventDefault(); signIn(email, password) }}>
-              <label className="flex items-center gap-3 px-4">
-                <Mail className="size-[18px] shrink-0 text-ink-400" />
-                <input required type="email" inputMode="email" autoComplete="username" dir="ltr" placeholder={t('email')} value={email} onChange={(e) => setEmail(e.target.value)}
-                  className="h-14 w-full bg-transparent text-[16px] outline-none placeholder:text-ink-400" />
-              </label>
-              <div className="ms-12 h-px bg-ink-100" />
-              <label className="flex items-center gap-3 px-4">
-                <Lock className="size-[18px] shrink-0 text-ink-400" />
-                <input required type={show ? 'text' : 'password'} autoComplete="current-password" dir="ltr" placeholder={t('password')} value={password} onChange={(e) => setPassword(e.target.value)}
-                  className="h-14 w-full bg-transparent text-[16px] outline-none placeholder:text-ink-400" />
-                <button type="button" onClick={() => setShow(!show)} className="press grid size-9 place-items-center rounded-full text-ink-400" aria-label="show">{show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}</button>
-              </label>
-              <div className="p-3 pt-1">
-                <button type="submit" disabled={!!busy} className="press brand-gradient flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[17px] font-semibold text-white shadow-[0_8px_22px_rgb(162_84_54/.35)] disabled:opacity-70">
-                  {busy === email.trim() && busy ? <Loader2 className="size-5 animate-spin" /> : t('continue')}
-                </button>
-              </div>
+            <form className="mt-8 space-y-3" onSubmit={(e) => { e.preventDefault(); signIn(email, password) }}>
+              <FloatField label={t('email')} icon={<Mail className="size-[18px]" />}>
+                {(id) => <input id={id} required type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder=" "
+                  value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" className="peer float-input" />}
+              </FloatField>
+              <FloatField label={t('password')} icon={<Lock className="size-[18px]" />}
+                trailing={<button type="button" onClick={() => setShow(!show)} className="press grid size-10 place-items-center rounded-full text-ink-400 hover:text-ink-700" aria-label={t('show_password')}>{show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}</button>}>
+                {(id) => <input id={id} required type={show ? 'text' : 'password'} autoComplete="current-password" placeholder=" "
+                  value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" className="peer float-input" />}
+              </FloatField>
+              <button type="submit" disabled={!!busy || !email || !password}
+                className="press !mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full bg-ink-900 text-[17px] font-semibold text-white transition disabled:bg-ink-900/35">
+                {busy && busy === email.trim() ? <Loader2 className="size-5 animate-spin" /> : <>{t('continue')}<ArrowLeft className="size-[18px] ltr:rotate-180" /></>}
+              </button>
             </form>
             <p className="mt-3 px-1 text-[13px] text-ink-500">{t('forgot_contact_admin')}</p>
 
@@ -115,28 +111,30 @@ export default function Login() {
             )}
 
             {/* demo */}
-            <div className="mt-8">
-              <button onClick={() => setDemoOpen(!demoOpen)} className="press flex w-full items-center justify-between px-1 text-[13px] font-semibold uppercase tracking-wide text-ink-500">
-                {t('demo_accounts')}<ChevronDown className={cx('size-4 transition', demoOpen && 'rotate-180')} />
-              </button>
-              {demoOpen && (
-                <div className="anim-pop mt-2 overflow-hidden rounded-[22px] bg-white shadow-[var(--shadow-card)]">
-                  {member ? (
-                    <DemoRow name={MEMBER_DEMO.name} sub={`${t('member')} · ${MEMBER_DEMO.fr}`} accent="#CE7A5B" soft="rgba(206,122,91,.16)" Icon={Emblem} busy={busy === MEMBER_DEMO.email}
-                      onClick={() => signIn(MEMBER_DEMO.email, DEMO_PASSWORD)} />
-                  ) : groups.map(({ p, list }, gi) => (
-                    <div key={p.key} className={cx(gi > 0 && 'border-t border-ink-100')}>
-                      <div className="px-4 pb-1 pt-3 text-[11px] font-semibold text-ink-400">{p.name[L]}</div>
-                      {list.map((d) => (
-                        <DemoRow key={d.email} name={d.name} sub={d.where ? d.where[L] : d.email} accent={p.accent} soft={p.accentSoft} Icon={p.icon} busy={busy === d.email}
-                          onClick={() => signIn(d.email, DEMO_PASSWORD)} />
-                      ))}
+            <section className="mt-10">
+              <div className="flex items-end justify-between px-1">
+                <div><div className="text-[17px] font-semibold tracking-tight">{t('demo_try')}</div><div className="text-[12px] text-ink-500">{t('demo_hint')}</div></div>
+                <span className="rounded-full bg-white px-2.5 py-1 font-mono text-[11px] text-ink-500 shadow-sm" dir="ltr">Demo@2026</span>
+              </div>
+              {member ? (
+                <div className="mt-3 grid grid-cols-3 gap-2.5">
+                  <Person name={MEMBER_DEMO.name} sub={MEMBER_DEMO.fr} accent="#CE7A5B" Icon={QrCode} busy={busy === MEMBER_DEMO.email} onClick={() => signIn(MEMBER_DEMO.email, DEMO_PASSWORD)} />
+                </div>
+              ) : (
+                <div className="mt-3 space-y-4">
+                  {groups.map(({ p, list }) => (
+                    <div key={p.key}>
+                      <div className="mb-2 flex items-center gap-2 px-1 text-[12px] font-semibold text-ink-500">
+                        <span className="size-2 rounded-full" style={{ background: p.accent }} />{p.name[L]}
+                      </div>
+                      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                        {list.map((d) => <Person key={d.email} name={d.name} sub={d.where ? d.where[L] : p.name[L]} accent={p.accent} Icon={p.icon} busy={busy === d.email} onClick={() => signIn(d.email, DEMO_PASSWORD)} />)}
+                      </div>
                     </div>
                   ))}
                 </div>
               )}
-              <p className="mt-2 px-1 text-[12px] text-ink-400">{t('demo_hint')} · <span dir="ltr">Demo@2026</span></p>
-            </div>
+            </section>
           </div>
         </div>
       </main>
@@ -144,13 +142,35 @@ export default function Login() {
   )
 }
 
-function DemoRow({ name, sub, accent, soft, Icon, busy, onClick }: { name: string; sub: string; accent: string; soft: string; Icon: any; busy: boolean; onClick: () => void }) {
+/** A demo person: avatar with the platform badge, first name, and where they work. One tap signs in. */
+function Person({ name, sub, accent, Icon, busy, onClick }: { name: string; sub: string; accent: string; Icon: any; busy: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="press flex w-full items-center gap-3 px-4 py-2.5 text-start transition hover:bg-ink-50">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl" style={{ background: soft, color: accent }}><Icon className="size-[18px]" /></span>
-      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{name}</span><span className="block truncate text-[12px] text-ink-400">{sub}</span></span>
-      {busy ? <Loader2 className="size-4 animate-spin text-ink-400" /> : <ArrowLeft className="size-4 text-ink-300 ltr:rotate-180" />}
+    <button onClick={onClick} disabled={busy}
+      className="press group flex flex-col items-center rounded-[20px] bg-white px-2 pb-3 pt-4 text-center shadow-[0_1px_2px_rgb(28_37_44/.04),0_6px_18px_rgb(28_37_44/.06)] transition hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgb(28_37_44/.05),0_14px_30px_rgb(28_37_44/.10)]">
+      <span className="relative">
+        <span className="grid size-14 place-items-center rounded-full text-[22px] font-bold text-white" style={{ background: `linear-gradient(145deg, ${accent}, ${accent}cc)` }}>
+          {busy ? <Loader2 className="size-5 animate-spin" /> : name.charAt(0)}
+        </span>
+        <span className="absolute -bottom-1 -end-1 grid size-6 place-items-center rounded-full bg-white text-ink-700 shadow ring-2 ring-white"><Icon className="size-3.5" style={{ color: accent }} /></span>
+      </span>
+      <span className="mt-2.5 block w-full truncate text-[15px] font-semibold">{name}</span>
+      <span className="block w-full truncate text-[11px] text-ink-500">{sub}</span>
     </button>
+  )
+}
+
+/** iOS/Revolut-style field: the label sits inside and floats up when focused or filled — no placeholder clash in Arabic or English. */
+function FloatField({ label, icon, trailing, children }: { label: string; icon: React.ReactNode; trailing?: React.ReactNode; children: (id: string) => React.ReactNode }) {
+  const id = `f-${label.replace(/\s+/g, '-')}`
+  return (
+    <div className="group relative flex h-[60px] items-center rounded-[18px] bg-white ps-4 pe-1.5 shadow-[0_1px_2px_rgb(28_37_44/.05)] ring-1 ring-ink-200/80 transition focus-within:ring-2 focus-within:ring-copper-500">
+      <span className="text-ink-400 transition group-focus-within:text-copper-600">{icon}</span>
+      <div className="relative h-full flex-1 ps-3">
+        {children(id)}
+        <label htmlFor={id} className="float-label">{label}</label>
+      </div>
+      {trailing}
+    </div>
   )
 }
 

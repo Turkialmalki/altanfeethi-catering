@@ -177,3 +177,10 @@ img { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* floating-label inputs (sign-in) */
+.float-input { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; outline: none; padding-top: 18px; font-size: 16px; color: var(--color-ink-900); }
+[dir="rtl"] .float-input { text-align: right; }
+.float-label { position: absolute; inset-inline-start: .75rem; top: 50%; transform: translateY(-50%); font-size: 16px; color: var(--color-ink-400); pointer-events: none; transition: all .18s cubic-bezier(.2,.8,.2,1); }
+.float-input:focus ~ .float-label, .float-input:not(:placeholder-shown) ~ .float-label { top: 14px; transform: none; font-size: 12px; font-weight: 600; color: var(--color-ink-500); }
+.float-input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #fff inset; }

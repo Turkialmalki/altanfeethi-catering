@@ -31,6 +31,7 @@ const WebLink = lazy(() => import('./pages/guest/WebLink'))
 const WaiterApp = lazy(() => import('./pages/app/Waiter'))
 const StaffApp = lazy(() => import('./pages/app/Staff'))
 const InvoicePrint = lazy(() => import('./pages/print/InvoicePrint'))
+const TableCardsPrint = lazy(() => import('./pages/print/TableCards'))
 const BeoPrint = lazy(() => import('./pages/print/BeoPrint'))
 
 function Splash() {
@@ -94,6 +95,7 @@ function App() {
         <Route path="/app/waiter" element={<Guard roles={[...MGR, 'waiter']}><WaiterApp /></Guard>} />
         <Route path="/app/staff" element={<Guard roles={['admin', 'manager', 'caterer', 'staff', 'waiter', 'chef', 'storekeeper']}><StaffApp /></Guard>} />
         <Route path="/print/invoice/:id" element={<Guard><InvoicePrint /></Guard>} />
+        <Route path="/print/tables" element={<Guard roles={[...MGR]}><TableCardsPrint /></Guard>} />
         <Route path="/print/beo/:id" element={<Guard roles={[...MGR, 'chef']}><BeoPrint /></Guard>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

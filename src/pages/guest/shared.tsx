@@ -47,25 +47,25 @@ export function useGuestState(token: string | null, pollMs = 4000) {
 }
 
 /** Menu with the catering cache time (Catering_Menu_Cache_Seconds, default 60 s). */
-export function useGuestMenu(token: string | null) {
+export function useGuestMenu(token: string | null, code?: string) {
   const [data, setData] = useState<{ items: GItem[]; categories: GCat[] } | null>(null)
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(true)
   const load = useCallback(async (force = false) => {
-    if (!token) return
-    const key = `menu-cache-${token}`
+    if (!token && !code) return
+    const key = `menu-cache-${token || code}`
     try {
       const c = JSON.parse(sessionStorage.getItem(key) || 'null')
       if (!force && c && Date.now() - c.at < c.ttl * 1000) { setData(c.data); setLoading(false); return }
     } catch { /* ignore */ }
     setLoading(true); setError(false)
-    const { data, error } = await supabase.rpc('wl_menu', { p_token: token })
+    const { data, error } = token ? await supabase.rpc('wl_menu', { p_token: token }) : await supabase.rpc('wl_public_menu', { p_code: code })
     setLoading(false)
     if (error || !data) { setError(true); return }
     const d = { items: (data as any).items || [], categories: (data as any).categories || [] }
     setData(d)
     try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), ttl: (data as any).cache_seconds || 60, data: d })) } catch { /* ignore */ }
-  }, [token])
+  }, [token, code])
   useEffect(() => { load() }, [load])
   return { items: data?.items || [], cats: data?.categories || [], loading, error, reload: () => load(true) }
 }
