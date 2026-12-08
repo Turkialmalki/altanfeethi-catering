@@ -346,7 +346,10 @@ export function GuestApp({ token, onExpired, embedded, pendingKey, startOnCall }
   return (
     <div className="ios-bg flex h-dvh flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center gap-2 px-5 pb-1 pt-[max(env(safe-area-inset-top),1rem)] md:px-8">
-        <Emblem className="h-7" /><span className="text-[15px] font-semibold">{t('app_name')}</span><span className="flex-1" /><LangToggle compact />
+        <Emblem className="h-7" /><span className="text-[15px] font-semibold">{t('app_name')}</span><span className="flex-1" />
+        <button onClick={() => { if (window.confirm(t('guest_sign_out_q'))) { try { localStorage.removeItem(`cart-${token}`) } catch { /* ignore */ } onExpired(); toast.success(t('guest_signed_out')) } }}
+          className="press inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[12px] font-medium text-ink-600 shadow-sm"><LogOut className="size-3.5" />{t('guest_sign_out')}</button>
+        <LangToggle compact />
       </header>
       <main className="flex-1 overflow-y-auto pb-32">
         <div className={cx('mx-auto w-full max-w-md md:max-w-3xl md:px-4', tab === 'menu' ? 'lg:grid lg:max-w-6xl lg:grid-cols-[1fr_380px] lg:gap-6' : 'lg:max-w-3xl')}>

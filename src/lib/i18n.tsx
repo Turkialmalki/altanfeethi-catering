@@ -352,6 +352,9 @@ const dict = {
   call_go_now: ['أنا في الطريق', 'On my way'],
   call_later: ['لاحقاً', 'Later'],
   call_on_the_way_sent: ['تم إبلاغ الضيف أنك في الطريق', 'The guest knows you are on your way'],
+  guest_sign_out: ['خروج', 'Sign out'],
+  guest_sign_out_q: ['تسجيل الخروج من هذه الطاولة؟ يمكنك الدخول مجدداً برقم جوالك.', 'Sign out of this table? You can sign in again with your mobile number.'],
+  guest_signed_out: ['تم تسجيل الخروج', 'Signed out'],
 } as const
 
 export type TKey = keyof typeof dict
