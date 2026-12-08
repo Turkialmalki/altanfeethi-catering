@@ -187,3 +187,11 @@ img { -webkit-user-drag: none; }
 
 /* fields draw their own focus ring; avoid a second outline inside them */
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+
+/* incoming waiter call */
+@keyframes ring-pulse { 0% { transform: scale(.7); opacity: .9 } 100% { transform: scale(1.9); opacity: 0 } }
+.ring-pulse { animation: ring-pulse 1.8s cubic-bezier(.2,.7,.3,1) infinite; }
+@keyframes bell-shake { 0%, 60%, 100% { transform: rotate(0) } 10%, 30%, 50% { transform: rotate(-14deg) } 20%, 40% { transform: rotate(14deg) } }
+.bell-shake { animation: bell-shake 1.6s ease-in-out infinite; transform-origin: 50% 20%; }
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+.anim-fade { animation: fade-in .25s ease-out both; }

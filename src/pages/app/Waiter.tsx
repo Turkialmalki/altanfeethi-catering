@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
 import { Inbox, PlusCircle, ListChecks, ShoppingBag, Trash2, Send, CloudOff, RefreshCw, CheckCheck, Receipt, Hand, Footprints, CheckCircle2, ScanLine, KeyRound, ShieldCheck, Crown, Clock, UserRound, ChefHat, BellRing, MapPin, Camera } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
@@ -96,6 +97,7 @@ export default function WaiterApp() {
           <button onClick={() => { setGuest(null); setTable(null); setCart([]) }} className="text-[12px] text-copper-700">{t('change')}</button>
         </div>
       ) : undefined}>
+      <IncomingCall inbox={inbox} />
       {tab === 'inbox' && <InboxView inbox={inbox} onShift={!!sh?.on_shift} />}
 
       {tab === 'new' && (!table || !guest ? (
@@ -375,5 +377,71 @@ export function CheckoutModal({ order, onClose }: { order: any; onClose: () => v
         </Select>
       </Field>
     </Modal>
+  )
+}
+
+/**
+ * Incoming waiter call, like a phone call: full screen, the table in large type, a repeating chime and vibration
+ * until the waiter answers. "On my way" takes the call and tells the guest in one tap; "Later" leaves it in the inbox.
+ */
+function IncomingCall({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
+  const { t, pick } = useI18n()
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const call = inbox.calls.find((c) => c.status === 'requested' && !dismissed.has(c.id))
+  const now = useNow(1000)
+  useEffect(() => {
+    if (!call) return
+    const ring = () => { beep(); setTimeout(beep, 450); try { navigator.vibrate?.([220, 120, 220, 120, 220]) } catch { /* ignore */ } }
+    ring()
+    const x = setInterval(ring, 4000)
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification(`🛎️ ${t('waiter_call')} — ${call.dining_tables?.label ?? ''}`,
+        { body: `${call.clients?.name ?? ''} · ${pick(call.zones, 'name')}`, tag: `call-${call.id}`, data: { link: '/app/waiter' } })).catch(() => {})
+    }
+    return () => clearInterval(x)
+  }, [call?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!call) return null
+  const secs = Math.max(0, Math.floor((now - new Date(call.created_at).getTime()) / 1000))
+  const hide = () => setDismissed((d) => new Set(d).add(call.id))
+  const go = async () => {
+    setBusy(true)
+    const a = await supabase.rpc('accept_request', { p_kind: 'waiter_request', p_id: call.id })
+    if (a.error) {
+      setBusy(false); hide()
+      return toast.error(errKey(a.error) === 'err_already_taken' ? t('err_already_taken') : t(errKey(a.error)))
+    }
+    const b = await supabase.rpc('set_waiter_call_on_the_way', { p_id: call.id })
+    setBusy(false); haptic(30)
+    if (b.error) toast.error(t(errKey(b.error))); else toast.success(t('call_on_the_way_sent'))
+    inbox.refetch()
+  }
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex flex-col bg-[radial-gradient(120%_80%_at_50%_0%,#3a2a24_0%,#1C252C_55%,#11171c_100%)] text-white anim-fade">
+      <div className="flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),1.25rem)] text-[13px] text-white/60">
+        <span className="inline-flex items-center gap-2"><span className="size-2 animate-pulse rounded-full bg-copper-400" />{t('incoming_call')}</span>
+        <span className="num">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span>
+      </div>
+      <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+        <div className="relative grid size-40 place-items-center">
+          <span className="ring-pulse absolute inset-0 rounded-full bg-copper-500/25" />
+          <span className="ring-pulse absolute inset-0 rounded-full bg-copper-500/20 [animation-delay:.6s]" />
+          <span className="ring-pulse absolute inset-0 rounded-full bg-copper-500/15 [animation-delay:1.2s]" />
+          <span className="relative grid size-28 place-items-center rounded-full brand-gradient shadow-[0_18px_50px_rgb(162_84_54/.55)]"><Hand className="bell-shake size-12" /></span>
+        </div>
+        <div className="mt-8 text-[15px] font-medium text-copper-300">{t('waiter_call')}</div>
+        <div className="mt-1 text-[13px] uppercase tracking-[.2em] text-white/50">{t('table')}</div>
+        <div className="text-[88px] font-bold leading-none tracking-tight">{call.dining_tables?.label}</div>
+        <div className="mt-3 text-[17px] font-semibold">{call.clients?.name || t('guest')}</div>
+        <div className="mt-1 text-[14px] text-white/55">{pick(call.zones, 'name')} · <span className="num">{call.number}</span></div>
+      </div>
+      <div className="space-y-3 px-5 pb-[max(env(safe-area-inset-bottom),1.5rem)]">
+        <button disabled={busy} onClick={go} className="press flex h-[64px] w-full items-center justify-center gap-3 rounded-full bg-white text-[19px] font-bold text-ink-900 shadow-[0_12px_30px_rgb(0_0_0/.35)] disabled:opacity-70">
+          <Footprints className="size-6 text-copper-600" />{t('call_go_now')}
+        </button>
+        <button onClick={hide} className="press h-12 w-full rounded-full text-[15px] font-medium text-white/60">{t('call_later')}</button>
+      </div>
+    </div>,
+    document.body,
   )
 }

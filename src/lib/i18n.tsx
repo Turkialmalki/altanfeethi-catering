@@ -348,6 +348,10 @@ const dict = {
   print_qr_card: ['طباعة بطاقة الطاولة', 'Print table card'],
   demo_try: ['جرّب بحساب تجريبي', 'Try a demo account'],
   show_password: ['إظهار كلمة المرور', 'Show password'],
+  incoming_call: ['نداء وارد', 'Incoming call'],
+  call_go_now: ['أنا في الطريق', 'On my way'],
+  call_later: ['لاحقاً', 'Later'],
+  call_on_the_way_sent: ['تم إبلاغ الضيف أنك في الطريق', 'The guest knows you are on your way'],
 } as const
 
 export type TKey = keyof typeof dict
