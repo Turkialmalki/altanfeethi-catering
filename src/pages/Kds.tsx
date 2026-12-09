@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Volume2, VolumeX, Maximize, Clock, Undo2, Check, Play, X, ArrowRight, StickyNote, LayoutDashboard, CookingPot, Coffee, Hourglass, Timer } from 'lucide-react'
+import { Volume2, VolumeX, Maximize, Clock, Undo2, Check, Play, X, ArrowRight, StickyNote, LayoutDashboard, CookingPot, Coffee, Hourglass, Timer, BellRing } from 'lucide-react'
 import { supabase, errKey } from '../lib/supabase'
 import { useI18n } from '../lib/i18n'
 import { useAuth, isManager } from '../lib/auth'
@@ -44,8 +44,11 @@ export default function Kds({ device: forced }: { device?: 'kitchen' | 'bar' }) 
   }, [q.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const call = async (fn: string, args: Record<string, unknown>) => {
-    const { error } = await supabase.rpc(fn, args)
-    if (error) toast.error(t(errKey(error))); else q.refetch()
+    const { data, error } = await supabase.rpc(fn, args)
+    if (error) return toast.error(t(errKey(error)))
+    if (fn === 'ping_waiter') toast.success(Number(data) > 0 ? t('kds_waiter_called') : t('no_waiter_on_shift'))
+    if (fn === 'set_order_status' && args.p_status === 'ready') toast.success(t('kds_waiter_notified'))
+    q.refetch()
   }
 
   const tickets = useMemo(() => (q.data || []).map((o) => ({
@@ -216,7 +219,9 @@ function TicketCard({ o, call, now }: { o: Ticket; call: (fn: string, a: Record<
         {o.status === 'confirmed' && <button onClick={() => call('set_order_status', { p_order: o.id, p_status: 'preparing' })} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-warning-600 text-base font-semibold"><Play className="size-4" />{t('kds_start')}</button>}
         {(o.status === 'confirmed' || o.status === 'preparing') && <button onClick={() => call('set_order_status', { p_order: o.id, p_status: 'ready' })} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-success-600 text-base font-semibold"><Check className="size-5" />{t('kds_bump')}</button>}
         {o.status === 'ready' && <>
-          <div className="flex h-11 flex-1 items-center justify-center rounded-xl bg-white/5 text-sm text-white/60 num">{t('st_ready')} · {fmtTime(o.ready_at, lang)}</div>
+          <button onClick={() => call('ping_waiter', { p_order: o.id })} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-success-600 text-sm font-semibold">
+            <BellRing className="size-4" />{t('kds_call_waiter')} <span className="text-[11px] font-normal opacity-80 num">· {fmtTime(o.ready_at, lang)}</span>
+          </button>
           <button onClick={() => Promise.all(o.order_items.map((i) => call('set_item_status', { p_item: i.id, p_status: 'preparing' })))} className="flex h-11 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-sm"><Undo2 className="size-4" />{t('kds_recall')}</button>
         </>}
       </div>

@@ -13,6 +13,7 @@ import { MenuPicker, QtyStepper, lineTotal, mergeLine, type CartLine } from '../
 import { Sheet, Segmented, Cta } from '../../components/ios'
 import { Field, Modal, Select, cx, Button } from '../../components/ui'
 import { enablePush, pushPermission, needsInstall } from '../../lib/push'
+import { bell } from '../../lib/sound'
 
 type Tab = 'inbox' | 'new' | 'cart' | 'mine'
 type Shift = { on_shift: boolean; shift: { starts_at: string; ends_at: string } | null; next: { starts_at: string; ends_at: string } | null; zones: { id: string; name_ar: string; name_en: string; lounge_ar: string; lounge_en: string; tables: { id: string; label: string; seats: number; code: string }[] | null }[] }
@@ -101,6 +102,7 @@ export default function WaiterApp() {
         </div>
       ) : undefined}>
       <IncomingCall inbox={inbox} />
+      <ReadyPickup inbox={inbox} />
       {tab === 'inbox' && <PushBanner />}
       {tab === 'inbox' && <InboxView inbox={inbox} onShift={!!sh?.on_shift} />}
 
@@ -180,7 +182,7 @@ function useInbox(zoneIds: string[], me: string) {
   const key = zoneIds.join(',')
   const calls = useQuery<any[]>(() => zoneIds.length ? supabase.from('waiter_requests').select('id, number, status, created_at, accepted_by, accepted_at, reminded_at, accept_late, zone_id, table_id, routed_to, dining_tables(label), zones(name_ar, name_en), clients(name)')
     .in('zone_id', zoneIds).in('status', ['requested', 'accepted', 'on_the_way']).order('created_at') : Promise.resolve({ data: [], error: null }) as any, [key])
-  const orders = useQuery<any[]>(() => zoneIds.length ? supabase.from('orders').select('id, number, status, created_at, assigned_to, table_id, table_label, source, total, guest_verified_by, zones(name_ar, name_en), clients(name), order_items(qty, status, name_ar, name_en)')
+  const orders = useQuery<any[]>(() => zoneIds.length ? supabase.from('orders').select('id, number, status, created_at, ready_at, assigned_to, table_id, table_label, source, total, guest_verified_by, zones(name_ar, name_en), clients(name), order_items(qty, status, name_ar, name_en)')
     .in('zone_id', zoneIds).not('status', 'in', '(served,completed,cancelled)').order('created_at') : Promise.resolve({ data: [], error: null }) as any, [key])
   useRealtime(['waiter_requests', 'orders', 'order_items'], () => { calls.refetch(); orders.refetch() }, 'inbox')
   const myCalls = (calls.data || []).filter((c) => c.status === 'requested' || c.accepted_by === me)
@@ -197,7 +199,7 @@ function useInbox(zoneIds: string[], me: string) {
       const fresh = ready.filter((o) => !readySeen.current!.has(o.id))
       if (fresh.length) {
         // orders nobody was notified about by name (unassigned) still get the bell here; assigned ones get the banner
-        if (fresh.some((o) => !o.assigned_to)) { beep(); try { navigator.vibrate?.([120, 60, 120, 60, 300]) } catch { /* ignore */ } }
+        // the full-screen ReadyPickup rings for these
         void tRef
       }
     }
@@ -520,5 +522,81 @@ function PushBanner() {
         <Utensils className="size-4 text-copper-500" />
       </button>
     </div>
+  )
+}
+
+/**
+ * The kitchen set an order to Ready: a full-screen pickup card with the bell, the table and the items,
+ * and one tap to deliver. Waiter calls come first; a kitchen "call waiter" ping brings this back if it was put off.
+ */
+function ReadyPickup({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
+  const { t, lang, pick } = useI18n()
+  const { profile } = useAuth()
+  const [later, setLater] = useState<Set<string>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+  const callOpen = inbox.calls.some((c) => c.status === 'requested')
+  const order = callOpen ? undefined : inbox.orders.find((o) => o.status === 'ready' && (!o.assigned_to || o.assigned_to === profile!.id) && !later.has(o.id))
+  const now = useNow(1000)
+  // a kitchen ping (or a new Ready) re-opens orders that were put off
+  useEffect(() => {
+    const h = (e: Event) => { const n = (e as CustomEvent).detail; if (n?.kind === 'ready' || /جاهز|ready/i.test(`${n?.title} ${n?.title_en}`)) { setLater(new Set()); inbox.refetch() } }
+    window.addEventListener('app-notification', h); return () => window.removeEventListener('app-notification', h)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!order) return
+    ;(window as any).__callRinging = true
+    const ring = () => { bell('urgent'); try { navigator.vibrate?.([300, 120, 300]) } catch { /* ignore */ } }
+    ring(); const x = setInterval(ring, 6000)
+    return () => { clearInterval(x); (window as any).__callRinging = false }
+  }, [order?.id])
+  if (done) return createPortal(
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-success-600 text-white anim-fade">
+      <div className="text-center anim-pop"><CheckCircle2 className="mx-auto size-24" /><div className="mt-4 text-[26px] font-bold">{t('delivered_done')}</div><div className="mt-1 text-white/80 num">{done}</div></div>
+    </div>, document.body)
+  if (!order) return null
+  const secs = Math.max(0, Math.floor((now - new Date(order.ready_at || order.created_at).getTime()) / 1000))
+  const deliver = async () => {
+    setBusy(true)
+    if (!order.assigned_to) {
+      const a = await supabase.rpc('accept_request', { p_kind: 'order', p_id: order.id })
+      if (a.error) { setBusy(false); setLater((d) => new Set(d).add(order.id)); return toast.error(errKey(a.error) === 'err_already_taken' ? t('err_already_taken') : t(errKey(a.error))) }
+    }
+    const b = await supabase.rpc('set_order_status', { p_order: order.id, p_status: 'served' })
+    setBusy(false)
+    if (b.error) return toast.error(t(errKey(b.error)))
+    haptic(40); bell('soft'); setDone(order.number); setTimeout(() => setDone(null), 1600); inbox.refetch()
+  }
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex flex-col bg-[radial-gradient(120%_80%_at_50%_0%,#1f5a43_0%,#16332a_55%,#0f1f1a_100%)] text-white anim-fade">
+      <div className="flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),1.25rem)] text-[13px] text-white/60">
+        <span className="inline-flex items-center gap-2"><span className="size-2 animate-pulse rounded-full bg-success-100" />{t('order_ready_pickup')}</span>
+        <span className="num">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span>
+      </div>
+      <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+        <div className="relative grid size-36 place-items-center">
+          <span className="ring-wave absolute inset-0 rounded-full bg-success-600/30" />
+          <span className="ring-wave absolute inset-0 rounded-full bg-success-600/20 [animation-delay:.6s]" />
+          <span className="relative grid size-28 place-items-center rounded-full bg-gradient-to-br from-[#3E9A72] to-[#1f6b4c] shadow-[0_18px_50px_rgb(62_154_114/.5)]"><BellRing className="bell-shake size-12" /></span>
+        </div>
+        <div className="mt-7 text-[15px] font-medium text-success-100">{t('kitchen_says_ready')}</div>
+        <div className="mt-1 text-[13px] uppercase tracking-[.2em] text-white/50">{t('table')}</div>
+        <div className="text-[84px] font-bold leading-none tracking-tight">{order.table_label}</div>
+        <div className="mt-2 text-[16px] font-semibold">{order.clients?.name || t('guest')} · <span className="num text-white/60">{order.number}</span></div>
+        <div className="mt-4 w-full max-w-sm space-y-1.5 rounded-2xl bg-white/8 p-3 text-start ring-1 ring-white/10">
+          {order.order_items.filter((i: any) => i.status !== 'cancelled').map((i: any, k: number) => (
+            <div key={k} className="flex items-center gap-2 text-[15px]"><span className="grid size-7 place-items-center rounded-lg bg-white/12 text-[13px] font-bold num">{i.qty}</span>{lang === 'ar' ? i.name_ar : i.name_en}</div>
+          ))}
+        </div>
+        <div className="mt-2 text-[12px] text-white/45">{pick(order.zones, 'name')}</div>
+      </div>
+      <div className="space-y-3 px-5 pb-[max(env(safe-area-inset-bottom),1.5rem)]">
+        <button disabled={busy} onClick={deliver} className="press flex h-[64px] w-full items-center justify-center gap-3 rounded-full bg-white text-[19px] font-bold text-ink-900 shadow-[0_12px_30px_rgb(0_0_0/.35)] disabled:opacity-70">
+          <CheckCheck className="size-6 text-success-600" />{t('deliver_now')}
+        </button>
+        <button onClick={() => setLater((d) => new Set(d).add(order.id))} className="press h-12 w-full rounded-full text-[15px] font-medium text-white/60">{t('call_later')}</button>
+      </div>
+    </div>,
+    document.body,
   )
 }

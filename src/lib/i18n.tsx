@@ -424,6 +424,12 @@ const dict = {
   waiter_push_title: ['فعّل التنبيهات', 'Turn on alerts'],
   wr_close_call: ['إغلاق النداء', 'Close call'],
   your_seat: ['مقعدك', 'Your seat'],
+  delivered_done: ['تم التسليم ✓', 'Delivered ✓'],
+  kitchen_says_ready: ['المطبخ: الطلب جاهز — سلّمه للضيف', 'Kitchen: order ready — take it to the guest'],
+  deliver_now: ['تم التسليم للضيف', 'Delivered to guest'],
+  kds_call_waiter: ['نادِ النادل', 'Call waiter'],
+  kds_waiter_called: ['تم تنبيه النادل 🔔', 'Waiter alerted 🔔'],
+  kds_waiter_notified: ['جاهز — تم إبلاغ النادل', 'Ready — waiter notified'],
 } as const
 
 export type TKey = keyof typeof dict
