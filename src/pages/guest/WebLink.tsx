@@ -83,6 +83,8 @@ export default function WebLink() {
         const g = DEMO_GUESTS.find((x) => x.phone === gp) || { phone: gp, name: params.get('name') || '' }
         const call = params.get('call') === '1'
         setParams({}, { replace: true })
+        // a demo link always starts clean: no cart left over from an earlier run
+        try { localStorage.removeItem(pendingKey); Object.keys(localStorage).filter((k) => k.startsWith('cart-')).forEach((k) => localStorage.removeItem(k)) } catch { /* ignore */ }
         await quickGuest(g, call); return
       }
       setStep(token ? 'app' : 'welcome')
