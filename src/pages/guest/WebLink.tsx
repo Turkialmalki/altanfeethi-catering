@@ -11,7 +11,7 @@ import { Cta } from '../../components/ios'
 import { cx } from '../../components/ui'
 import { enablePush, pushPermission, needsInstall, syncPush } from '../../lib/push'
 import {
-  useGuestMenu, useGuestState, MenuBrowser, CartView, OrderCard, WaiterCall, PlacedSheet, RateSheet, CartPill, ErrorState, submitOrder, mergeLine, lineTotal,
+  useGuestMenu, useGuestState, MenuBrowser, CartView, OrderCard, WaiterCall, PlacedSheet, RateSheet, CartPill, ErrorState, LiveStrip, submitOrder, mergeLine, lineTotal,
   type GLine, type GOrder,
 } from './shared'
 
@@ -91,9 +91,9 @@ export default function WebLink() {
     <div className="revolut-hero anim-pop relative overflow-hidden rounded-[28px] p-5 text-white">
       <div className="flex items-center gap-2 text-[13px] text-white/60"><MapPin className="size-4" />{pick(info.terminal, 'name')}</div>
       <div className="mt-1 text-[15px] font-medium text-white/85">{pick(info.lounge, 'name')}</div>
-      <div className="mt-6 flex items-end justify-between">
-        <div><div className="text-[12px] text-white/55">{t('table')}</div><div className="text-[46px] font-bold leading-none tracking-tight">{info.label}</div></div>
-        <div className="rounded-full bg-white/12 px-3 py-1.5 text-[13px] ring-1 ring-white/15">{pick(info.zone, 'name')}</div>
+      <div className="mt-6 flex items-center gap-3">
+        <span className="grid size-11 place-items-center rounded-2xl bg-white/12 ring-1 ring-white/15"><CheckCircle2 className="size-6 text-copper-300" /></span>
+        <div><div className="text-[17px] font-semibold leading-tight">{t('seat_linked')}</div><div className="text-[12px] text-white/55">{t('seat_linked_sub')}</div></div>
       </div>
       <div className="pointer-events-none absolute -end-10 -top-10 size-40 rounded-full border border-copper-300/30" />
     </div>
@@ -287,16 +287,17 @@ export function GuestApp({ token, onExpired, embedded, pendingKey, startOnCall }
       {state && (
         <div className="px-4 pb-3">
           <div className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5 shadow-[0_1px_2px_rgb(0,0,0,.05)]">
-            <span className="grid size-10 place-items-center rounded-xl bg-ink-900 text-[15px] font-bold text-white">{state.label}</span>
-            <div className="min-w-0 flex-1"><div className="truncate text-[14px] font-semibold">{pick(state.lounge, 'name')}</div><div className="truncate text-[12px] text-ink-500">{pick(state.zone, 'name')} · {state.guest.name}</div></div>
+            <span className="grid size-10 place-items-center rounded-xl bg-ink-900 text-white"><UserRound className="size-5" /></span>
+            <div className="min-w-0 flex-1"><div className="truncate text-[14px] font-semibold">{state.guest.name}</div><div className="truncate text-[12px] text-ink-500">{pick(state.lounge, 'name')}</div></div>
             <span className="inline-flex items-center gap-1 rounded-full bg-success-100 px-2 py-1 text-[11px] font-medium text-success-600"><ShieldCheck className="size-3.5" />{state.guest.verified_by === 'member' ? t('member') : 'OTP'}</span>
           </div>
         </div>
       )}
       <NotifyMeCard token={token} embedded={embedded} />
       <div key={tab} className="anim-slide">
+        {tab === 'menu' && state && <LiveStrip orders={state.orders || []} wr={state.waiter_request || null} onCall={call} onCancelWr={cancelWr} busy={wrBusy} onOpen={() => setTab('orders')} />}
         {tab === 'menu' && <MenuBrowser items={menu.items} cats={menu.cats} loading={menu.loading} error={menu.error} onRetry={menu.reload} onAdd={add} />}
-        {tab === 'cart' && <CartView cart={cart} setCart={setCart} onSubmit={send} sending={sending} tableLabel={state ? `${state.label} · ${pick(state.zone, 'name')}` : ''} orderNote={note} setOrderNote={setNote} />}
+        {tab === 'cart' && <CartView cart={cart} setCart={setCart} onSubmit={send} sending={sending} tableLabel={state ? t('your_seat') : ''} orderNote={note} setOrderNote={setNote} />}
         {tab === 'orders' && (
           <div className="space-y-3 px-4 pb-6">
             {error && !state ? <ErrorState text={t('ntf_order_failed')} onRetry={reload} /> : <>
@@ -309,7 +310,7 @@ export function GuestApp({ token, onExpired, embedded, pendingKey, startOnCall }
         )}
       </div>
       {tab === 'menu' && <CartPill count={count} total={total} onClick={() => setTab('cart')} className={embedded ? undefined : 'lg:hidden'} />}
-      <PlacedSheet order={placed} onClose={() => { setPlaced(null); setTab('orders') }} />
+      <PlacedSheet order={placed} onClose={() => { setPlaced(null); setTab('menu') }} />
       <RateSheet order={rate} onClose={() => setRate(null)} onSubmit={async (r, c) => {
         const { error } = await supabase.rpc('wl_rate_order', { p_token: token, p_order: rate!.id, p_rating: r, p_comment: c })
         if (error) toast.error(t(errKey(error))); else { toast.success(t('thanks_rating')); setRate(null) }
@@ -339,7 +340,7 @@ export function GuestApp({ token, onExpired, embedded, pendingKey, startOnCall }
     <aside className="hidden lg:block">
       <div className="sticky top-4 max-h-[calc(100dvh-7.5rem)] overflow-y-auto rounded-[28px] bg-white/70 pt-4 shadow-[var(--shadow-card)] backdrop-blur-xl no-scrollbar">
         <div className="px-5 pb-2 text-[20px] font-bold tracking-tight">{t('cart')}</div>
-        <CartView cart={cart} setCart={setCart} onSubmit={send} sending={sending} tableLabel={state ? `${state.label} · ${pick(state.zone, 'name')}` : ''} orderNote={note} setOrderNote={setNote} />
+        <CartView cart={cart} setCart={setCart} onSubmit={send} sending={sending} tableLabel={state ? t('your_seat') : ''} orderNote={note} setOrderNote={setNote} />
       </div>
     </aside>
   )
@@ -406,8 +407,7 @@ function BrowseMenu({ code, info, pendingKey, onBack, onVerify }: { code: string
     <div className="ios-bg flex h-dvh flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center gap-2 px-5 pb-1 pt-[max(env(safe-area-inset-top),1rem)] md:px-8">
         <button onClick={onBack} className="press grid size-9 place-items-center rounded-full bg-white shadow-sm"><ChevronLeft className="size-5 ltr:rotate-180" /></button>
-        <span className="rounded-full bg-ink-900 px-3 py-1.5 text-[13px] font-semibold text-white">{t('table')} {info.label}</span>
-        <span className="truncate text-[13px] text-ink-500">{pick(info.lounge, 'name')}</span>
+        <span className="truncate rounded-full bg-ink-900 px-3 py-1.5 text-[13px] font-semibold text-white">{pick(info.lounge, 'name')}</span>
         <span className="flex-1" /><LangToggle compact />
       </header>
       <main className="flex-1 overflow-y-auto pb-32">

@@ -247,7 +247,7 @@ export function CartView({ cart, setCart, onSubmit, sending, tableLabel, orderNo
       {blocked && <div className="flex items-start gap-2 rounded-2xl bg-danger-100 p-3.5 text-[14px] text-danger-600"><AlertTriangle className="mt-0.5 size-4 shrink-0" /><div><div className="font-semibold">ITEM_UNAVAILABLE</div>{t('ntf_remove_unavailable')}</div></div>}
       <textarea value={orderNote} onChange={(e) => setOrderNote(e.target.value)} rows={2} placeholder={t('notes_kitchen_ph')} className="w-full rounded-2xl bg-white p-3.5 text-[15px] outline-none focus:ring-2 focus:ring-copper-500/30" />
       <div className="ios-group text-[15px]">
-        <div className="flex justify-between px-4 py-3"><span className="text-ink-500">{t('table')}</span><span className="font-medium">{tableLabel}</span></div>
+        {tableLabel && <div className="flex justify-between px-4 py-3"><span className="text-ink-500">{t('delivered_to')}</span><span className="inline-flex items-center gap-1.5 font-medium"><CheckCircle2 className="size-4 text-success-600" />{tableLabel}</span></div>}
         <div className="flex justify-between px-4 py-3"><span className="text-ink-500">{t('subtotal')}</span><span className="num">{money(sub, lang)}</span></div>
         <div className="flex justify-between px-4 py-3"><span className="text-ink-500">{t('vat')}</span><span className="num">{money(sub * 0.15, lang)}</span></div>
         <div className="flex justify-between px-4 py-3 text-[17px] font-semibold"><span>{t('total')}</span><span className="num">{money(sub * 1.15, lang)}</span></div>
@@ -396,6 +396,63 @@ export function CartPill({ count, total, onClick, bottom = 'bottom-28', classNam
         <span className="flex items-center gap-2.5"><span className="grid size-8 place-items-center rounded-full brand-gradient text-[14px] font-bold num">{count}</span><span className="text-[15px] font-semibold">{t('view_cart')}</span></span>
         <span className="text-[16px] font-semibold num">{money(total * 1.15, lang)}</span>
       </button>
+    </div>
+  )
+}
+
+/**
+ * Live tracking on the menu screen: every open order and the open waiter call, as compact progress rows that update in
+ * real time, so guests keep browsing while they follow their order. Zone and table are never shown to the guest.
+ */
+export function LiveStrip({ orders, wr, onCall, onCancelWr, busy, onOpen }: { orders: GOrder[]; wr: GWaiter; onCall: () => void; onCancelWr: (id: string) => void; busy: boolean; onOpen?: () => void }) {
+  const { t, lang } = useI18n()
+  const open = orders.filter((o) => !['served', 'completed', 'cancelled'].includes(o.status))
+  const callOpen = !!wr && ['requested', 'accepted', 'on_the_way'].includes(wr.status)
+  const steps = [t('gst_received'), t('gst_preparing'), t('gst_ready'), t('gst_delivered')]
+  const prev = useRef<Record<string, string>>({})
+  useEffect(() => {
+    open.forEach((o) => { const p = prev.current[o.id]; if (p && p !== o.status) { haptic(40); toast.success(`${o.number} · ${t(`gst_${o.status}`)}`) } })
+    prev.current = Object.fromEntries(orders.map((o) => [o.id, o.status]))
+  }, [orders]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="space-y-2 px-4 pb-3">
+      {open.map((o) => {
+        const at = orderStep(o.status)
+        return (
+          <button key={o.id} onClick={onOpen} className="press anim-pop block w-full overflow-hidden rounded-[22px] bg-ink-900 p-3.5 text-start text-white shadow-[var(--shadow-card)]">
+            <div className="flex items-center gap-3">
+              <span className={cx('grid size-10 shrink-0 place-items-center rounded-2xl', o.status === 'ready' ? 'bg-success-600' : 'brand-gradient')}>
+                {o.status === 'ready' ? <PackageCheck className="size-5" /> : at === 1 ? <ChefHat className="size-5 animate-pulse" /> : <ConciergeBell className="size-5" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2"><span className="text-[15px] font-semibold">{t(`gst_${o.status}`)}</span><span className="text-[12px] text-white/55 num">{o.number} · {fmtTime(o.created_at, lang)}</span></div>
+                <div className="truncate text-[12px] text-white/60">{o.items?.map((i) => `${i.qty}× ${lang === 'ar' ? i.name_ar : i.name_en}`).join(' · ')}</div>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-4 gap-1.5">
+              {steps.map((l, i) => (
+                <div key={i}>
+                  <div className={cx('h-1.5 overflow-hidden rounded-full', i < at ? 'bg-copper-400' : 'bg-white/15')}>{i === at && <div className="h-full w-1/2 animate-[track-run_1.4s_ease-in-out_infinite] rounded-full bg-copper-400" />}</div>
+                  <div className={cx('mt-1 truncate text-[10px]', i <= at ? 'text-white/85' : 'text-white/35')}>{l}</div>
+                </div>
+              ))}
+            </div>
+          </button>
+        )
+      })}
+      {callOpen ? (
+        <div className="anim-pop flex items-center gap-3 rounded-[22px] bg-white p-3 shadow-[0_1px_2px_rgb(0,0,0,.05)] ring-1 ring-copper-200">
+          <span className="relative grid size-10 shrink-0 place-items-center rounded-full brand-gradient text-white"><span className="ring-pulse absolute inset-0 rounded-full bg-copper-500/30" /><Hand className="relative size-5" /></span>
+          <div className="min-w-0 flex-1"><div className="text-[14px] font-semibold">{wr!.status === 'on_the_way' ? t('waiter_on_way') : t('wr_requested')}</div><div className="truncate text-[12px] text-ink-500">{wr!.status === 'on_the_way' ? wr!.waiter || '' : t('ntf_waiter_wait')}</div></div>
+          {wr!.status === 'requested' && <button onClick={() => onCancelWr(wr!.id)} className="press rounded-full bg-black/[.05] px-3 py-1.5 text-[12px] font-medium">{t('cancel')}</button>}
+        </div>
+      ) : (
+        <button onClick={onCall} disabled={busy} className="press flex w-full items-center gap-3 rounded-[22px] bg-white p-3 text-start shadow-[0_1px_2px_rgb(0,0,0,.05)] disabled:opacity-60">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blush-100 text-copper-600"><Hand className="size-5" /></span>
+          <span className="flex-1 text-[14px] font-semibold">{t('call_waiter')}</span>
+          {busy ? <span className="size-4 animate-spin rounded-full border-2 border-ink-200 border-t-copper-500" /> : <ConciergeBell className="size-4 text-ink-400" />}
+        </button>
+      )}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
-import { Inbox, PlusCircle, ListChecks, ShoppingBag, Trash2, Send, CloudOff, RefreshCw, CheckCheck, Receipt, Hand, Footprints, CheckCircle2, ScanLine, KeyRound, ShieldCheck, Crown, Clock, UserRound, ChefHat, BellRing, MapPin, Camera } from 'lucide-react'
+import { Inbox, PlusCircle, ListChecks, ShoppingBag, Trash2, Send, CloudOff, RefreshCw, CheckCheck, Receipt, Hand, Footprints, CheckCircle2, ScanLine, KeyRound, ShieldCheck, Crown, Clock, UserRound, ChefHat, BellRing, MapPin, Camera, ShieldOff, Timer, Hourglass, Utensils } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useAuth } from '../../lib/auth'
@@ -12,10 +12,11 @@ import { MobileShell } from '../../layouts/MobileShell'
 import { MenuPicker, QtyStepper, lineTotal, mergeLine, type CartLine } from '../../components/MenuPicker'
 import { Sheet, Segmented, Cta } from '../../components/ios'
 import { Field, Modal, Select, cx, Button } from '../../components/ui'
+import { enablePush, pushPermission, needsInstall } from '../../lib/push'
 
 type Tab = 'inbox' | 'new' | 'cart' | 'mine'
 type Shift = { on_shift: boolean; shift: { starts_at: string; ends_at: string } | null; next: { starts_at: string; ends_at: string } | null; zones: { id: string; name_ar: string; name_en: string; lounge_ar: string; lounge_en: string; tables: { id: string; label: string; seats: number; code: string }[] | null }[] }
-type Guest = { client_id: string; name: string; fr_number: string; tier: string | null; member: boolean; method: 'qr' | 'fr' }
+type Guest = { client_id: string | null; name: string; fr_number: string; tier: string | null; member: boolean; method: 'qr' | 'fr' | 'bypass' }
 
 /** Waiter device: inbox of new orders and waiter calls for my zones during my shift, then take orders at the table after verifying the guest. */
 export default function WaiterApp() {
@@ -47,7 +48,7 @@ export default function WaiterApp() {
   const send = async () => {
     if (!cart.length || !table || !guest) return
     const payload = {
-      client_ref: uid(), table_id: table.id, client_id: guest.client_id, verified_by: guest.method, guests: 1, order_type: 'dine_in', notes: orderNotes || null,
+      client_ref: uid(), table_id: table.id, client_id: guest.client_id, verified_by: guest.method, guest_name: guest.method === 'bypass' ? guest.name : undefined, guests: 1, order_type: 'dine_in', notes: orderNotes || null,
       items: cart.map((l) => ({ menu_item_id: l.item.id, qty: l.qty, modifier_ids: l.mods.map((m) => m.id), notes: l.notes || null })),
     }
     setSending(true)
@@ -92,12 +93,15 @@ export default function WaiterApp() {
       headerExtra={tab === 'inbox' ? banner : (tab === 'new' || tab === 'cart') && table && guest ? (
         <div className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5 shadow-[0_1px_2px_rgb(0,0,0,.05)]">
           <span className="grid size-11 place-items-center rounded-xl bg-ink-900 text-[16px] font-bold text-white">{table.label}</span>
-          <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 truncate text-[15px] font-semibold">{guest.name}{guest.tier && <Crown className="size-3.5 text-copper-500" />}</div><div className="truncate text-[12px] text-ink-500">{table.zone} · {guest.fr_number}</div></div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-success-100 px-2 py-1 text-[11px] font-medium text-success-600"><ShieldCheck className="size-3.5" />{guest.method === 'qr' ? 'QR' : 'FR'}</span>
+          <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 truncate text-[15px] font-semibold">{guest.name}{guest.tier && <Crown className="size-3.5 text-copper-500" />}</div><div className="truncate text-[12px] text-ink-500">{table.zone}{guest.fr_number ? ` · ${guest.fr_number}` : ''}</div></div>
+          {guest.method === 'bypass'
+            ? <span className="inline-flex items-center gap-1 rounded-full bg-warning-100 px-2 py-1 text-[11px] font-medium text-warning-600"><ShieldOff className="size-3.5" />{t('bypass_short')}</span>
+            : <span className="inline-flex items-center gap-1 rounded-full bg-success-100 px-2 py-1 text-[11px] font-medium text-success-600"><ShieldCheck className="size-3.5" />{guest.method === 'qr' ? 'QR' : 'FR'}</span>}
           <button onClick={() => { setGuest(null); setTable(null); setCart([]) }} className="text-[12px] text-copper-700">{t('change')}</button>
         </div>
       ) : undefined}>
       <IncomingCall inbox={inbox} />
+      {tab === 'inbox' && <PushBanner />}
       {tab === 'inbox' && <InboxView inbox={inbox} onShift={!!sh?.on_shift} />}
 
       {tab === 'new' && (!table || !guest ? (
@@ -171,10 +175,12 @@ export default function WaiterApp() {
 
 /** Orders and waiter calls of my zones (unaccepted, or accepted by me). Beeps on every new one. */
 function useInbox(zoneIds: string[], me: string) {
+  const { t } = useI18n()
+  const tRef = useRef(t); tRef.current = t
   const key = zoneIds.join(',')
-  const calls = useQuery<any[]>(() => zoneIds.length ? supabase.from('waiter_requests').select('id, number, status, created_at, accepted_by, accepted_at, reminded_at, zone_id, table_id, routed_to, dining_tables(label), zones(name_ar, name_en), clients(name)')
+  const calls = useQuery<any[]>(() => zoneIds.length ? supabase.from('waiter_requests').select('id, number, status, created_at, accepted_by, accepted_at, reminded_at, accept_late, zone_id, table_id, routed_to, dining_tables(label), zones(name_ar, name_en), clients(name)')
     .in('zone_id', zoneIds).in('status', ['requested', 'accepted', 'on_the_way']).order('created_at') : Promise.resolve({ data: [], error: null }) as any, [key])
-  const orders = useQuery<any[]>(() => zoneIds.length ? supabase.from('orders').select('id, number, status, created_at, assigned_to, table_id, table_label, source, total, zones(name_ar, name_en), clients(name), order_items(qty, status, name_ar, name_en)')
+  const orders = useQuery<any[]>(() => zoneIds.length ? supabase.from('orders').select('id, number, status, created_at, assigned_to, table_id, table_label, source, total, guest_verified_by, zones(name_ar, name_en), clients(name), order_items(qty, status, name_ar, name_en)')
     .in('zone_id', zoneIds).not('status', 'in', '(served,completed,cancelled)').order('created_at') : Promise.resolve({ data: [], error: null }) as any, [key])
   useRealtime(['waiter_requests', 'orders', 'order_items'], () => { calls.refetch(); orders.refetch() }, 'inbox')
   const myCalls = (calls.data || []).filter((c) => c.status === 'requested' || c.accepted_by === me)
@@ -182,6 +188,21 @@ function useInbox(zoneIds: string[], me: string) {
   const newCount = myCalls.filter((c) => c.status === 'requested').length + myOrders.filter((o) => !o.assigned_to).length
   const seen = useRef<number | null>(null)
   useEffect(() => { if (seen.current !== null && newCount > seen.current) { beep(); haptic(80) } seen.current = newCount }, [newCount])
+  // the kitchen set one of my orders to Ready: chime, vibrate and say which table
+  const readySeen = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!orders.data) return
+    const ready = (orders.data as any[]).filter((o) => o.status === 'ready' && (o.assigned_to === me || !o.assigned_to))
+    if (readySeen.current) {
+      const fresh = ready.filter((o) => !readySeen.current!.has(o.id))
+      if (fresh.length) {
+        beep(); setTimeout(beep, 300); setTimeout(beep, 600)
+        try { navigator.vibrate?.([120, 60, 120, 60, 300]) } catch { /* ignore */ }
+        fresh.forEach((o) => toast.success(`${tRef.current('order_ready_pickup')} · ${tRef.current('table')} ${o.table_label}`, { description: o.number, duration: 8000 }))
+      }
+    }
+    readySeen.current = new Set(ready.map((o) => o.id))
+  }, [orders.data, me])
   const tablesBusy = new Set<string>([...myCalls.map((c) => c.table_id), ...myOrders.map((o) => o.table_id)])
   return { calls: myCalls, orders: myOrders, newCount, tablesBusy, refetch: () => { calls.refetch(); orders.refetch() } }
 }
@@ -198,26 +219,7 @@ function InboxView({ inbox, onShift }: { inbox: ReturnType<typeof useInbox>; onS
   if (!onShift && !inbox.calls.length && !inbox.orders.length) return <div className="px-4"><div className="ios-card p-8 text-center"><BellRing className="mx-auto size-10 text-ink-300" /><div className="mt-3 text-[15px] font-semibold">{t('off_shift')}</div><div className="mt-1 text-[13px] text-ink-500">{t('off_shift_hint')}</div></div></div>
   return (
     <div className="space-y-3 px-4 pb-6">
-      {inbox.calls.map((c) => {
-        const mine = c.accepted_by === profile!.id
-        return (
-          <div key={c.id} className={cx('anim-pop overflow-hidden rounded-[22px]', c.status === 'requested' ? 'revolut-hero text-white' : 'ios-card')}>
-            <div className="flex items-center gap-3 p-4">
-              <span className={cx('grid size-14 shrink-0 place-items-center rounded-2xl text-[20px] font-bold', c.status === 'requested' ? 'bg-white/12 ring-1 ring-white/20' : 'bg-success-100 text-success-600')}>{c.dining_tables?.label}</span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-[16px] font-semibold"><Hand className={cx('size-4', c.status === 'requested' ? 'text-copper-300' : 'text-success-600')} />{t('waiter_call')}{c.reminded_at && <span className="rounded-full bg-warning-600 px-1.5 text-[10px] text-white">{t('reminder')}</span>}</div>
-                <div className={cx('truncate text-[13px]', c.status === 'requested' ? 'text-white/70' : 'text-ink-500')}>{c.clients?.name} · {pick(c.zones, 'name').split('—')[0]} · <span className="num">{c.number}</span></div>
-              </div>
-              <span className={cx('text-end text-[12px] num', c.status === 'requested' ? 'text-white/70' : 'text-ink-500')}><b className="block text-[20px] leading-none">{minsSince(c.created_at)}</b>{t('minutes')}</span>
-            </div>
-            <div className={cx('flex gap-2 px-4 pb-4')}>
-              {c.status === 'requested' && <button onClick={() => run('accept_request', { p_kind: 'waiter_request', p_id: c.id })} className="press h-12 flex-1 rounded-2xl bg-white text-[15px] font-semibold text-ink-900">{t('accept')}</button>}
-              {c.status === 'accepted' && mine && <button onClick={() => run('set_waiter_call_on_the_way', { p_id: c.id })} className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-ink-900 text-[15px] font-semibold text-white"><Footprints className="size-5" />{t('wr_on_the_way')}</button>}
-              {c.status === 'on_the_way' && mine && <button onClick={() => run('complete_waiter_request', { p_id: c.id })} className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-success-600 text-[15px] font-semibold text-white"><CheckCircle2 className="size-5" />{t('wr_completed')}</button>}
-            </div>
-          </div>
-        )
-      })}
+      {inbox.calls.map((c) => <CallCard key={c.id} c={c} mine={c.accepted_by === profile!.id} run={run} />)}
       {inbox.orders.map((o) => {
         const mine = o.assigned_to === profile!.id
         const items = o.order_items.reduce((s: number, i: any) => s + i.qty, 0)
@@ -226,7 +228,7 @@ function InboxView({ inbox, onShift }: { inbox: ReturnType<typeof useInbox>; onS
             <div className="flex items-center gap-3 p-4">
               <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-ink-900 text-[20px] font-bold text-white">{o.table_label}</span>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-[16px] font-semibold"><ChefHat className="size-4 text-copper-600" />{t('food_order')} <span className="text-[13px] font-normal text-ink-400 num">{o.number}</span></div>
+                <div className="flex items-center gap-1.5 text-[16px] font-semibold"><ChefHat className="size-4 text-copper-600" />{t('food_order')} <span className="text-[13px] font-normal text-ink-400 num">{o.number}</span>{o.guest_verified_by === 'bypass' && <ShieldOff className="size-3.5 text-warning-600" />}</div>
                 <div className="truncate text-[13px] text-ink-500">{o.clients?.name} · {pick(o.zones, 'name').split('—')[0]} · {items} {t('items')}</div>
               </div>
               <span className={cx('rounded-full px-2.5 py-1 text-[12px] font-semibold', o.status === 'ready' ? 'bg-success-100 text-success-600' : o.status === 'pending' ? 'bg-warning-100 text-warning-600' : 'bg-blush-100 text-copper-700')}>{t(`gst_${o.status}`)}</span>
@@ -250,13 +252,14 @@ function InboxView({ inbox, onShift }: { inbox: ReturnType<typeof useInbox>; onS
 /** Scan the membership QR or enter the FR number; ordering stays blocked until it succeeds. */
 function VerifyGuest({ table, onClose, onVerified }: { table: { id: string; label: string; zone: string } | null; onClose: () => void; onVerified: (g: Guest) => void }) {
   const { t } = useI18n()
-  const [mode, setMode] = useState<'qr' | 'fr'>('qr')
+  const [mode, setMode] = useState<'qr' | 'fr' | 'bypass'>('qr')
+  const [bypassName, setBypassName] = useState('')
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [cam, setCam] = useState(false)
   const video = useRef<HTMLVideoElement>(null)
-  useEffect(() => { setValue(''); setErr(''); setMode('qr') }, [table?.id])
+  useEffect(() => { setValue(''); setErr(''); setMode('qr'); setBypassName('') }, [table?.id])
   useEffect(() => {
     if (!cam || !table) return
     let stream: MediaStream | null = null; let stop = false
@@ -286,8 +289,14 @@ function VerifyGuest({ table, onClose, onVerified }: { table: { id: string; labe
   }
   return (
     <Sheet open={!!table} onClose={onClose} title={`${t('verify_guest')} · ${t('table')} ${table?.label || ''}`}>
-      <Segmented value={mode} onChange={(m) => { setMode(m); setErr(''); setValue('') }} items={[{ value: 'qr', label: <span className="inline-flex items-center gap-1.5"><ScanLine className="size-4" />{t('membership_qr')}</span> }, { value: 'fr', label: <span className="inline-flex items-center gap-1.5"><KeyRound className="size-4" />{t('membership_id')}</span> }]} />
-      {mode === 'qr' ? (
+      <Segmented value={mode} onChange={(m) => { setMode(m); setErr(''); setValue('') }} items={[{ value: 'qr', label: <span className="inline-flex items-center gap-1.5"><ScanLine className="size-4" />{t('membership_qr')}</span> }, { value: 'fr', label: <span className="inline-flex items-center gap-1.5"><KeyRound className="size-4" />{t('membership_id')}</span> }, { value: 'bypass', label: <span className="inline-flex items-center gap-1.5"><ShieldOff className="size-4" />{t('bypass_short')}</span> }]} />
+      {mode === 'bypass' ? (
+        <div className="mt-4 space-y-3">
+          <div className="flex gap-3 rounded-2xl bg-warning-100 p-3.5 text-[13px] leading-relaxed text-warning-600"><ShieldOff className="mt-0.5 size-5 shrink-0" /><span>{t('bypass_warning')}</span></div>
+          <input value={bypassName} onChange={(e) => setBypassName(e.target.value)} placeholder={t('guest_name_optional')} className="h-12 w-full rounded-xl bg-white px-4 text-[15px] outline-none" />
+          <Cta onClick={() => { haptic(30); onVerified({ client_id: null, name: bypassName.trim() || t('guest_unverified'), fr_number: '', tier: null, member: false, method: 'bypass' }) }} icon={<ShieldOff className="size-5" />}>{t('bypass_continue')}</Cta>
+        </div>
+      ) : mode === 'qr' ? (
         <div className="mt-4 space-y-3">
           <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-[24px] bg-ink-900">
             {cam ? <video ref={video} playsInline muted className="absolute inset-0 size-full object-cover" /> : <button onClick={() => setCam(true)} className="press flex flex-col items-center gap-2 text-white/80"><Camera className="size-10" /><span className="text-[14px]">{t('open_camera')}</span></button>}
@@ -443,5 +452,72 @@ function IncomingCall({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
       </div>
     </div>,
     document.body,
+  )
+}
+
+/** Waiter-call card: a different shape from order cards (bell badge, copper edge, countdown to accept). */
+function CallCard({ c, mine, run }: { c: any; mine: boolean; run: (fn: string, a: any) => void }) {
+  const { t, pick } = useI18n()
+  const now = useNow(1000)
+  const limit = 120
+  const waited = Math.max(0, Math.floor((now - new Date(c.created_at).getTime()) / 1000))
+  const left = limit - waited
+  const requested = c.status === 'requested'
+  const mmss = (x: number) => `${Math.floor(Math.abs(x) / 60)}:${String(Math.abs(x) % 60).padStart(2, '0')}`
+  return (
+    <div className={cx('anim-pop relative overflow-hidden rounded-[26px] border-2', requested ? 'border-copper-400 bg-[linear-gradient(135deg,#2a2220_0%,#1C252C_70%)] text-white shadow-[0_14px_34px_rgb(162_84_54/.28)]' : 'border-dashed border-copper-300 bg-blush-50')}>
+      <div className={cx('absolute inset-y-0 start-0 w-1.5', requested ? 'brand-gradient' : 'bg-copper-300')} />
+      <div className="flex items-center gap-3 p-4 ps-5">
+        <span className={cx('relative grid size-14 shrink-0 place-items-center rounded-full', requested ? 'brand-gradient' : 'bg-white text-copper-600 ring-1 ring-copper-200')}>
+          {requested && <span className="ring-pulse absolute inset-0 rounded-full bg-copper-500/30" />}
+          <Hand className={cx('relative size-6', requested && 'bell-shake')} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className={cx('text-[11px] font-semibold uppercase tracking-[.14em]', requested ? 'text-copper-300' : 'text-copper-700')}>{t('waiter_call')}{c.reminded_at && <span className="ms-2 rounded-full bg-warning-600 px-1.5 py-0.5 text-[10px] normal-case tracking-normal text-white">{t('reminder')}</span>}</div>
+          <div className="flex items-baseline gap-2"><span className="text-[13px] opacity-70">{t('table')}</span><span className="text-[28px] font-bold leading-none">{c.dining_tables?.label}</span></div>
+          <div className={cx('truncate text-[13px]', requested ? 'text-white/65' : 'text-ink-500')}>{c.clients?.name || t('guest')} · {pick(c.zones, 'name').split('—')[0]} · <span className="num">{c.number}</span></div>
+        </div>
+        {requested ? (
+          <span className={cx('flex flex-col items-center rounded-2xl px-2.5 py-1.5 text-center num', left > 30 ? 'bg-white/10' : left > 0 ? 'bg-warning-600' : 'bg-danger-600')} title={t('call_accept_within')}>
+            {left > 0 ? <Timer className="size-4" /> : <Hourglass className="size-4" />}
+            <b className="text-[17px] leading-tight">{left > 0 ? mmss(left) : `+${mmss(left)}`}</b>
+          </span>
+        ) : (
+          <span className="rounded-full bg-white px-2.5 py-1 text-[12px] font-semibold text-copper-700 ring-1 ring-copper-200">{t(c.status === 'on_the_way' ? 'wr_on_the_way' : 'wr_accepted')}</span>
+        )}
+      </div>
+      <div className="flex gap-2 px-4 pb-4 ps-5">
+        {requested && <button onClick={() => run('accept_request', { p_kind: 'waiter_request', p_id: c.id })} className="press h-12 flex-1 rounded-full bg-white text-[15px] font-semibold text-ink-900">{t('accept')}</button>}
+        {requested && <button onClick={async () => { await run('accept_request', { p_kind: 'waiter_request', p_id: c.id }); run('set_waiter_call_on_the_way', { p_id: c.id }) }} className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-full brand-gradient text-[15px] font-semibold text-white"><Footprints className="size-5" />{t('call_go_now')}</button>}
+        {c.status === 'accepted' && mine && <button onClick={() => run('set_waiter_call_on_the_way', { p_id: c.id })} className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ink-900 text-[15px] font-semibold text-white"><Footprints className="size-5" />{t('wr_on_the_way')}</button>}
+        {c.status === 'on_the_way' && mine && <button onClick={() => run('complete_waiter_request', { p_id: c.id })} className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-success-600 text-[15px] font-semibold text-white"><CheckCircle2 className="size-5" />{t('wr_close_call')}</button>}
+      </div>
+      {!requested && mine && <div className="-mt-2 px-5 pb-3 text-[11px] text-ink-400">{t('close_call_hint')}</div>}
+    </div>
+  )
+}
+
+/** Calls and Ready alerts reach a locked phone only through device notifications; ask once, plainly. */
+function PushBanner() {
+  const { t } = useI18n()
+  const [perm, setPerm] = useState(pushPermission())
+  if (perm === 'granted') return null
+  const on = async () => {
+    try {
+      const r = await enablePush()
+      if (r === 'install') return toast.info(t('push_install_hint'))
+      if (r === 'unsupported') return toast.info(t('push_unsupported'))
+      setPerm(pushPermission())
+      if (r === 'granted') { toast.success(t('push_on')); beep() } else toast.warning(t('push_denied'))
+    } catch { toast.error(t('push_failed')) }
+  }
+  return (
+    <div className="mx-4 mb-3">
+      <button onClick={on} className="press flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-start shadow-[0_1px_2px_rgb(0,0,0,.05)] ring-1 ring-copper-200">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl brand-gradient text-white"><BellRing className="size-5" /></span>
+        <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">{t('waiter_push_title')}</span><span className="block text-[12px] text-ink-500">{needsInstall() ? t('push_install_hint') : perm === 'denied' ? t('push_denied') : t('waiter_push_sub')}</span></span>
+        <Utensils className="size-4 text-copper-500" />
+      </button>
+    </div>
   )
 }

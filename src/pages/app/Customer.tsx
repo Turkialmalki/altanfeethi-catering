@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import {
-  Home, UtensilsCrossed, ShoppingBag, CalendarHeart, Clock, PackageCheck, FileText, ArrowLeft, Nfc, QrCode, Plane, Crown, MapPin, Hand, Star, ChevronLeft, RotateCcw, Sparkles, Lock,
+  Home, UtensilsCrossed, ShoppingBag, CalendarHeart, Clock, PackageCheck, FileText, ArrowLeft, Nfc, QrCode, Plane, Crown, MapPin, Hand, Star, ChevronLeft, RotateCcw, Sparkles, Lock, CheckCircle2,
 } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
@@ -11,7 +11,7 @@ import { MobileShell } from '../../layouts/MobileShell'
 import { Sheet, Cta, Segmented } from '../../components/ios'
 import { Badge, Button, Empty, Field, Input, Modal, Select, Textarea, statusTone, cx } from '../../components/ui'
 import {
-  useGuestMenu, useGuestState, MenuBrowser, CartView, OrderCard, WaiterCall, PlacedSheet, RateSheet, CartPill, submitOrder, mergeLine, lineTotal,
+  useGuestMenu, useGuestState, MenuBrowser, CartView, OrderCard, WaiterCall, PlacedSheet, RateSheet, CartPill, LiveStrip, submitOrder, mergeLine, lineTotal,
   type GLine, type GOrder,
 } from '../guest/shared'
 
@@ -69,7 +69,7 @@ export default function CustomerApp() {
   const openTable = (tr: TableRef) => {
     const changed = table && table.code !== tr.code
     setTable(tr); localStorage.setItem('member-table', JSON.stringify(tr)); setPicker(false); haptic(30)
-    toast.success(t('ntf_now_ordering').replace('{table}', `${t('table')} ${tr.label}`), { description: changed ? undefined : (lang === 'ar' ? tr.zone_ar : tr.zone_en) })
+    toast.success(t('seat_linked'), { description: changed ? t('seat_changed') : t('seat_linked_sub') })
     setTab('menu')
   }
   const reorderLines = (items: { menu_item_id?: string; name_ar: string; qty: number }[]) => {
@@ -84,7 +84,7 @@ export default function CustomerApp() {
 
   return (
     <MobileShell title={tab === 'home' ? `${t('greeting')}، ${li?.client_name?.split(' ')[0] || ''}` : t(tab === 'menu' ? 'menu' : tab === 'cart' ? 'cart' : tab === 'orders' ? 'my_orders' : 'my_events')}
-      subtitle={table && li ? `${t('table')} ${table.label}` : undefined} tab={tab} onTab={(x) => { if ((x === 'menu' || x === 'cart') && needTable()) return; setTab(x) }}
+      subtitle={table && li ? pick(li.lounge, 'name') : undefined} tab={tab} onTab={(x) => { if ((x === 'menu' || x === 'cart') && needTable()) return; setTab(x) }}
       tabs={[
         { key: 'home', label: t('home'), icon: Home },
         { key: 'menu', label: t('menu'), icon: li ? UtensilsCrossed : Lock },
@@ -116,7 +116,7 @@ export default function CustomerApp() {
                   </button>
                   <button onClick={call} disabled={wrBusy} className="press flex h-14 items-center justify-center gap-2 rounded-2xl bg-white/12 text-[15px] font-semibold ring-1 ring-white/20"><Hand className="size-5 text-copper-300" />{t('call_waiter')}</button>
                 </div>
-                {table && <button onClick={() => setPicker(true)} className="mt-3 flex w-full items-center justify-between rounded-2xl bg-black/20 px-3.5 py-2.5 text-[13px]"><span>{t('table')} <b className="text-[15px]">{table.label}</b> · {lang === 'ar' ? table.zone_ar : table.zone_en}</span><span className="text-copper-300">{t('change')}</span></button>}
+                {table && <button onClick={() => setPicker(true)} className="mt-3 flex w-full items-center justify-between rounded-2xl bg-black/20 px-3.5 py-2.5 text-[13px]"><span className="inline-flex items-center gap-1.5"><CheckCircle2 className="size-4 text-copper-300" />{t('seat_linked')}</span><span className="text-copper-300">{t('change')}</span></button>}
                 <div className="pointer-events-none absolute -end-12 -top-12 size-44 rounded-full border border-copper-300/25" />
               </div>
             </div>
@@ -167,13 +167,14 @@ export default function CustomerApp() {
         </div>
       )}
 
+      {tab === 'menu' && token && <LiveStrip orders={state?.orders || []} wr={state?.waiter_request || null} onCall={call} onCancelWr={cancelWr} busy={wrBusy} onOpen={() => setTab('orders')} />}
       {tab === 'menu' && token && <MenuBrowser items={menu.items} cats={menu.cats} loading={menu.loading} error={menu.error} onRetry={menu.reload} onAdd={add} favourites={favIds} />}
       {tab === 'menu' && token && <CartPill count={count} total={total} onClick={() => setTab('cart')} />}
-      {tab === 'cart' && <CartView cart={cart} setCart={setCart} onSubmit={send} sending={sending} tableLabel={table ? `${table.label} · ${lang === 'ar' ? table.zone_ar : table.zone_en}` : '—'} orderNote={note} setOrderNote={setNote} />}
+      {tab === 'cart' && <CartView cart={cart} setCart={setCart} onSubmit={send} sending={sending} tableLabel={table ? t('your_seat') : ''} orderNote={note} setOrderNote={setNote} />}
       {tab === 'orders' && <MemberOrders token={token} state={state} onCall={call} onCancelWr={cancelWr} wrBusy={wrBusy} reload={reload} onReorder={reorderLines} />}
       {tab === 'events' && <CustomerEvents onRequest={() => setReqPkg('')} />}
       <TablePicker open={picker} onClose={() => setPicker(false)} onOpen={openTable} />
-      <PlacedSheet order={placed} onClose={() => { setPlaced(null); setTab('orders') }} />
+      <PlacedSheet order={placed} onClose={() => { setPlaced(null); setTab('menu') }} />
       <RequestEvent pkgId={reqPkg} onClose={() => setReqPkg(null)} onDone={() => { setReqPkg(null); setTab('events') }} />
     </MobileShell>
   )

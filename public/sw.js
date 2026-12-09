@@ -1,5 +1,5 @@
 // App shell cache (network-first, API never cached) + device notifications.
-const CACHE = 'tanfeethi-v2';
+const CACHE = 'tanfeethi-v3';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/manifest.webmanifest', '/brand/icon.svg']))); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
@@ -19,9 +19,16 @@ self.addEventListener('push', e => {
   const title = (ar ? d.title_ar : d.title_en) || d.title_ar || 'التنفيذي';
   const body = (ar ? d.body_ar : d.body_en) || d.body_ar || '';
   e.waitUntil((async () => {
+    // waiter calls, Ready orders and escalations ring longer and stay on the lock screen until handled
+    const tag = String(d.tag || '');
+    const urgent = /^alert:|^ready$|^escalation$/.test(tag);
     await self.registration.showNotification(title, {
-      body, dir: ar ? 'rtl' : 'ltr', lang: ar ? 'ar' : 'en', tag: d.tag || undefined, renotify: !!d.tag,
-      icon: '/brand/icon-192.png', badge: '/brand/icon-192.png', vibrate: [80, 40, 80], data: { link: d.link || '/' },
+      body, dir: ar ? 'rtl' : 'ltr', lang: ar ? 'ar' : 'en',
+      tag: urgent ? `${tag}:${Date.now()}` : (tag || undefined), renotify: !!tag,
+      requireInteraction: urgent, silent: false,
+      icon: '/brand/icon-192.png', badge: '/brand/icon-192.png',
+      vibrate: urgent ? [400, 150, 400, 150, 400, 150, 800] : [80, 40, 80],
+      data: { link: d.link || '/' },
     });
     // tell open pages so they can refresh at once
     for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ type: 'push', payload: d });

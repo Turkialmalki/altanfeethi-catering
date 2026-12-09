@@ -26,7 +26,7 @@ export default function Inventory() {
 function Items() {
   const { t, lang, pick } = useI18n()
   const { profile } = useAuth()
-  const canManage = ['admin', 'manager', 'storekeeper'].includes(profile!.role)
+  const canManage = ['admin', 'manager', 'storekeeper', 'caterer'].includes(profile!.role)
   const [cat, setCat] = useState('all')
   const [state, setState] = useState('all')
   const [q, setQ] = useState('')
@@ -34,7 +34,7 @@ function Items() {
   const [edit, setEdit] = useState<any>(null)
   const data = useQuery<any[]>(() => supabase.from('v_inventory_status').select('*').eq('active', true).order('name_ar'))
   useRealtime(['inventory_items'], () => data.refetch(), 'inv')
-  const rows = useMemo(() => (data.data || []).filter((i) => (cat === 'all' || i.category === cat) && (state === 'all' || i.stock_state === state) && (!q || `${i.name_ar} ${i.name_en} ${i.sku}`.toLowerCase().includes(q.toLowerCase()))), [data.data, cat, state, q])
+  const rows = useMemo(() => (data.data || []).filter((i) => (cat === 'all' || i.category === cat) && (state === 'all' || (state === 'expiring' ? i.expiry_days_left != null && i.expiry_days_left <= 7 : i.stock_state === state)) && (!q || `${i.name_ar} ${i.name_en} ${i.sku}`.toLowerCase().includes(q.toLowerCase()))), [data.data, cat, state, q])
   const all = data.data || []
   const value = all.reduce((s, i) => s + Number(i.stock_value), 0)
 
@@ -48,13 +48,13 @@ function Items() {
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Select value={cat} onChange={(e) => setCat(e.target.value)} className="h-10 w-44 rounded-full"><option value="all">{t('all')} — {t('category')}</option>{CATS.map((c) => <option key={c} value={c}>{t(`cat_${c}`)}</option>)}</Select>
-        <Tabs value={state} onChange={setState} items={[{ value: 'all', label: t('all') }, { value: 'low', label: t('s_low') }, { value: 'out', label: t('s_out') }, { value: 'ok', label: t('s_ok') }]} />
+        <Tabs value={state} onChange={setState} items={[{ value: 'all', label: t('all') }, { value: 'low', label: t('s_low') }, { value: 'out', label: t('s_out') }, { value: 'ok', label: t('s_ok') }, { value: 'expiring', label: t('dash_expiry'), count: all.filter((i) => i.expiry_days_left != null && i.expiry_days_left <= 7).length }]} />
         <SearchInput value={q} onChange={setQ} className="ms-auto" />
         {canManage && <Button icon={<Plus className="size-4" />} onClick={() => setEdit({ sku: '', name_ar: '', name_en: '', category: 'dry', unit: 'kg', reorder_level: 0, par_level: 0, unit_cost: 0, qty_on_hand: 0 })}>{t('new_item')}</Button>}
       </div>
       <Card>
         {data.loading ? <SkeletonRows /> : rows.length === 0 ? <Empty /> : (
-          <Table head={[t('item'), t('category'), t('on_hand'), t('par_level'), t('unit_cost'), t('stock_value'), t('supplier'), t('status'), '']}>
+          <Table head={[t('item'), t('category'), t('on_hand'), t('par_level'), t('expiry'), t('unit_cost'), t('stock_value'), t('supplier'), t('status'), '']}>
             {rows.map((i) => {
               const pct = Number(i.par_level) > 0 ? (Number(i.qty_on_hand) / Number(i.par_level)) * 100 : 100
               return (
@@ -63,6 +63,7 @@ function Items() {
                   <Td><Badge>{t(`cat_${i.category}`)}</Badge></Td>
                   <Td className="min-w-36"><div className="mb-1 num font-medium">{num(i.qty_on_hand, lang, 2)} <span className="text-xs text-ink-500">{i.unit}</span></div><Progress value={pct} tone={i.stock_state === 'ok' ? 'success' : i.stock_state === 'low' ? 'warning' : 'danger'} /></Td>
                   <Td className="num text-ink-500">{num(i.par_level, lang)} <span className="text-xs">({t('reorder_level')}: {num(i.reorder_level, lang)})</span></Td>
+                  <Td className="whitespace-nowrap">{i.expiry_date ? <ExpiryBadge date={i.expiry_date} left={i.expiry_days_left} /> : <span className="text-ink-300">—</span>}</Td>
                   <Td className="num">{money(i.unit_cost, lang)}</Td>
                   <Td className="num font-medium">{money(i.stock_value, lang)}</Td>
                   <Td className="text-ink-500">{i.supplier_name || '—'}</Td>
@@ -101,6 +102,9 @@ function MovementModal({ item, type, onClose, onSaved }: { item: any; type: stri
     })
     setBusy(false)
     if (error) return toast.error(error.message)
+    // the item's expiry is the earliest batch still on hand
+    if (f.movement === 'purchase' && f.expiry_date && (!item.expiry_date || f.expiry_date < item.expiry_date))
+      await supabase.from('inventory_items').update({ expiry_date: f.expiry_date }).eq('id', item.id)
     toast.success(t('saved')); onSaved()
   }
   return (
@@ -131,7 +135,7 @@ function ItemModal({ item, onClose, onSaved }: { item: any; onClose: () => void;
   const [busy, setBusy] = useState(false)
   const save = async () => {
     setBusy(true)
-    const row = { sku: f.sku, name_ar: f.name_ar, name_en: f.name_en, category: f.category, unit: f.unit, reorder_level: +f.reorder_level, par_level: +f.par_level, unit_cost: +f.unit_cost, supplier_id: f.supplier_id || null, location_id: f.location_id || null, shelf_life_days: f.shelf_life_days ? +f.shelf_life_days : null }
+    const row = { sku: f.sku, name_ar: f.name_ar, name_en: f.name_en, category: f.category, unit: f.unit, reorder_level: +f.reorder_level, par_level: +f.par_level, unit_cost: +f.unit_cost, supplier_id: f.supplier_id || null, location_id: f.location_id || null, shelf_life_days: f.shelf_life_days ? +f.shelf_life_days : null, expiry_date: f.expiry_date || null }
     const r = item.id ? await supabase.from('inventory_items').update(row).eq('id', item.id) : await supabase.from('inventory_items').insert(row)
     setBusy(false)
     if (r.error) return toast.error(r.error.message)
@@ -148,7 +152,10 @@ function ItemModal({ item, onClose, onSaved }: { item: any; onClose: () => void;
         <Field label={t('unit_cost')}><Input type="number" step="0.01" value={f.unit_cost} onChange={(e) => setF({ ...f, unit_cost: e.target.value })} /></Field>
         <Field label={t('reorder_level')}><Input type="number" value={f.reorder_level} onChange={(e) => setF({ ...f, reorder_level: e.target.value })} /></Field>
         <Field label={t('par_level')}><Input type="number" value={f.par_level} onChange={(e) => setF({ ...f, par_level: e.target.value })} /></Field>
-        <Field label="Shelf life (days)"><Input type="number" value={f.shelf_life_days || ''} onChange={(e) => setF({ ...f, shelf_life_days: e.target.value })} /></Field>
+        <Field label={t('shelf_life_days')}><Input type="number" value={f.shelf_life_days || ''} onChange={(e) => setF({ ...f, shelf_life_days: e.target.value })} /></Field>
+        <Field label={`${t('expiry')} (${t('optional')})`} hint={t('expiry_hint')}>
+          <div className="flex gap-2"><Input type="date" value={f.expiry_date || ''} onChange={(e) => setF({ ...f, expiry_date: e.target.value })} />{f.expiry_date && <Button variant="ghost" onClick={() => setF({ ...f, expiry_date: '' })}>✕</Button>}</div>
+        </Field>
         <Field label={t('supplier')}><Select value={f.supplier_id || ''} onChange={(e) => setF({ ...f, supplier_id: e.target.value })}><option value="">—</option>{(sups.data || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
         <Field label={t('location')}><Select value={f.location_id || ''} onChange={(e) => setF({ ...f, location_id: e.target.value })}><option value="">—</option>{(locs.data || []).map((s) => <option key={s.id} value={s.id}>{pick(s, 'name')}</option>)}</Select></Field>
       </div>
@@ -250,4 +257,10 @@ function CountSheet({ id, onClose }: { id: string; onClose: () => void }) {
       )}
     </Modal>
   )
+}
+
+function ExpiryBadge({ date, left }: { date: string; left: number }) {
+  const { t } = useI18n()
+  const tone = left < 0 ? 'danger' : left <= 2 ? 'warning' : left <= 7 ? 'copper' : 'neutral'
+  return <span className="inline-flex flex-col"><Badge tone={tone as any}>{left < 0 ? t('expired') : left === 0 ? t('expires_today') : `${left} ${t('days')}`}</Badge><span className="mt-0.5 text-[11px] text-ink-400 num">{date}</span></span>
 }

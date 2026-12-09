@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { Receipt, XCircle, MonitorPlay, ConciergeBell } from 'lucide-react'
+import { Receipt, XCircle, MonitorPlay, ConciergeBell, ShieldOff, Hourglass, Coffee, CookingPot } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
@@ -8,6 +8,7 @@ import { useQuery, useRealtime } from '../../lib/hooks'
 import { money, fmtDateTime } from '../../lib/format'
 import { Badge, Button, Card, Modal, PageHeader, SearchInput, SkeletonRows, Table, Tabs, Td, statusTone, Empty } from '../../components/ui'
 import { CheckoutModal } from '../app/Waiter'
+import { LateIcon } from './Dashboard'
 
 export default function Orders() {
   const { t, lang } = useI18n()
@@ -20,9 +21,9 @@ export default function Orders() {
     .order('created_at', { ascending: false }).limit(300))
   useRealtime(['orders', 'order_items'], () => data.refetch(), 'orders')
   const rows = useMemo(() => (data.data || []).filter((o) =>
-    (tab === 'all' || (tab === 'active' ? ['pending', 'confirmed', 'preparing', 'ready', 'served'].includes(o.status) : o.status === tab)) &&
+    (tab === 'all' || (tab === 'late' ? o.kitchen_late : tab === 'active' ? ['pending', 'confirmed', 'preparing', 'ready', 'served'].includes(o.status) : o.status === tab)) &&
     (!q || `${o.number} ${o.table_label} ${o.clients?.name} ${o.profiles?.full_name}`.toLowerCase().includes(q.toLowerCase()))), [data.data, tab, q])
-  const count = (s: string) => (data.data || []).filter((o) => s === 'active' ? ['pending', 'confirmed', 'preparing', 'ready', 'served'].includes(o.status) : o.status === s).length
+  const count = (s: string) => (data.data || []).filter((o) => s === 'late' ? o.kitchen_late : s === 'active' ? ['pending', 'confirmed', 'preparing', 'ready', 'served'].includes(o.status) : o.status === s).length
   const cancel = async (id: string) => { const { error } = await supabase.rpc('set_order_status', { p_order: id, p_status: 'cancelled' }); if (error) toast.error(t(errKey(error))); else { setSel(null); data.refetch() } }
 
   return (
@@ -34,7 +35,7 @@ export default function Orders() {
         </>} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Tabs value={tab} onChange={setTab} items={[
-          { value: 'active', label: t('live'), count: count('active') }, { value: 'pending', label: t('st_pending'), count: count('pending') },
+          { value: 'active', label: t('live'), count: count('active') }, { value: 'pending', label: t('st_pending'), count: count('pending') }, { value: 'late', label: <span className="inline-flex items-center gap-1"><Hourglass className="size-3.5" />{t('kitchen_late_tab')}</span> as any, count: count('late') },
           { value: 'completed', label: t('st_completed'), count: count('completed') }, { value: 'cancelled', label: t('st_cancelled'), count: count('cancelled') }, { value: 'all', label: t('all') },
         ]} />
         <SearchInput value={q} onChange={setQ} />
@@ -44,7 +45,7 @@ export default function Orders() {
           <Table head={['#', t('date'), t('type'), t('table'), t('client'), t('channel'), t('items'), t('total'), t('status')]}>
             {rows.map((o) => (
               <tr key={o.id} onClick={() => setSel(o)} className="cursor-pointer hover:bg-blush-50">
-                <Td className="font-medium num">{o.number}</Td>
+                <Td className="font-medium num"><span className="inline-flex items-center gap-1.5">{o.number}{o.kitchen_late && <LateIcon />}{o.guest_verified_by === 'bypass' && <span title={t('bypassed_guest')}><ShieldOff className="size-3.5 text-warning-600" /></span>}</span></Td>
                 <Td className="text-ink-500 whitespace-nowrap">{fmtDateTime(o.created_at, lang)}</Td>
                 <Td>{t(`ot_${o.order_type}`)}</Td>
                 <Td>{o.table_label || o.events?.title || '—'}</Td>
@@ -65,12 +66,13 @@ export default function Orders() {
             {sel.invoices?.length ? <a href={`/print/invoice/${sel.invoices[0].id}`} target="_blank"><Button variant="dark" icon={<Receipt className="size-4" />}>{t('invoice')} {sel.invoices[0].number}</Button></a>
               : ['ready', 'served', 'completed'].includes(sel.status) && <Button icon={<Receipt className="size-4" />} onClick={() => { setPay(sel); setSel(null) }}>{t('create_invoice')}</Button>}
           </>}>
-          <div className="mb-4 flex flex-wrap gap-2"><Badge tone={statusTone(sel.status)} dot>{t(`st_${sel.status}`)}</Badge><Badge>{t(`ot_${sel.order_type}`)}</Badge><Badge tone="copper">{t(`ch_${sel.channel}`)}</Badge>{sel.table_label && <Badge tone="dark">{sel.table_label}</Badge>}</div>
+          <div className="mb-4 flex flex-wrap gap-2"><Badge tone={statusTone(sel.status)} dot>{t(`st_${sel.status}`)}</Badge><Badge>{t(`ot_${sel.order_type}`)}</Badge><Badge tone="copper">{t(`ch_${sel.channel}`)}</Badge>{sel.table_label && <Badge tone="dark">{sel.table_label}</Badge>}{sel.guest_verified_by === 'bypass' && <Badge tone="warning"><ShieldOff className="me-1 inline size-3" />{t('bypassed_guest')}</Badge>}</div>
+          {sel.kitchen_late && <div className="mb-4 flex items-center gap-3 rounded-2xl bg-danger-100 px-4 py-3 text-sm text-danger-600"><LateIcon className="bg-white" /><span>{t('kitchen_late_hint')}{sel.kitchen_accepted_at && <> · {t('accepted_after')} <b className="num">{Math.round((new Date(sel.kitchen_accepted_at).getTime() - new Date(sel.created_at).getTime()) / 60000)}</b> {t('minutes')}</>}</span></div>}
           <Table head={[t('item'), t('station'), t('qty'), t('price'), t('status')]}>
             {sel.order_items.map((i: any) => (
               <tr key={i.id}>
                 <Td><div className="font-medium">{lang === 'ar' ? i.name_ar : i.name_en}</div>{i.modifiers?.length > 0 && <div className="text-xs text-copper-700">+ {i.modifiers.map((m: any) => lang === 'ar' ? m.name_ar : m.name_en).join('، ')}</div>}{i.notes && <div className="text-xs text-ink-500">{i.notes}</div>}</Td>
-                <Td>{t(`station_${i.station}`)}</Td><Td className="num">{i.qty}</Td><Td className="num">{money(i.unit_price * i.qty, lang)}</Td>
+                <Td><span className="inline-flex items-center gap-1.5">{i.device === 'bar' ? <Coffee className="size-3.5 text-ink-400" /> : <CookingPot className="size-3.5 text-ink-400" />}{t(`device_${i.device || 'kitchen'}`)} · {t(`station_${i.station}`)}</span></Td><Td className="num">{i.qty}</Td><Td className="num">{money(i.unit_price * i.qty, lang)}</Td>
                 <Td><Badge tone={statusTone(i.status)}>{t(`st_${i.status}`)}</Badge></Td>
               </tr>
             ))}

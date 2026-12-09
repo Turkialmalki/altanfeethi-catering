@@ -195,3 +195,5 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .bell-shake { animation: bell-shake 1.6s ease-in-out infinite; transform-origin: 50% 20%; }
 @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
 .anim-fade { animation: fade-in .25s ease-out both; }
+
+@keyframes track-run { 0% { transform: translateX(-110%); } 100% { transform: translateX(220%); } }

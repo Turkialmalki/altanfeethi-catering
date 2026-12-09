@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Volume2, VolumeX, Maximize, Clock, Undo2, Check, Play, X, ArrowRight, StickyNote, LayoutDashboard } from 'lucide-react'
+import { Volume2, VolumeX, Maximize, Clock, Undo2, Check, Play, X, ArrowRight, StickyNote, LayoutDashboard, CookingPot, Coffee, Hourglass, Timer } from 'lucide-react'
 import { supabase, errKey } from '../lib/supabase'
 import { useI18n } from '../lib/i18n'
 import { useAuth, isManager } from '../lib/auth'
@@ -10,25 +10,32 @@ import { minsSince, fmtTime, money } from '../lib/format'
 import { Emblem, LangToggle, NotificationsBell } from '../components/common'
 import { cx } from '../components/ui'
 
-type Item = { id: string; name_ar: string; name_en: string; qty: number; status: string; station: string; notes: string | null; modifiers: any[] }
-type Ticket = { id: string; number: string; status: string; table_label: string | null; order_type: string; channel: string; guests: number; notes: string | null; created_at: string; ready_at: string | null; total: number; source: string | null; zones: { name_ar: string; name_en: string } | null; lounges: { name_ar: string; name_en: string } | null; clients: { name: string } | null; order_items: Item[] }
+type Item = { id: string; name_ar: string; name_en: string; qty: number; status: string; station: string; device: 'kitchen' | 'bar'; notes: string | null; modifiers: any[]; menu_items: { prep_min_minutes: number | null; prep_max_minutes: number | null } | null }
+type Ticket = { id: string; number: string; status: string; table_label: string | null; order_type: string; channel: string; guests: number; notes: string | null; created_at: string; ready_at: string | null; total: number; source: string | null; kitchen_late: boolean; kitchen_accepted_at: string | null; zones: { name_ar: string; name_en: string } | null; lounges: { name_ar: string; name_en: string } | null; clients: { name: string } | null; order_items: Item[] }
 
 const STATIONS = ['all', 'hot', 'grill', 'cold', 'pastry', 'drinks'] as const
+const BAR_STATIONS = ['all', 'drinks'] as const
 
-export default function Kds() {
+/** Kitchen display, or the bar screen with device="bar": each shows only the lines of categories labelled for it. */
+export default function Kds({ device: forced }: { device?: 'kitchen' | 'bar' }) {
   const { t, lang } = useI18n()
   const { profile, signOut } = useAuth()
+  const nav = useNavigate()
+  const device: 'kitchen' | 'bar' = forced || (profile?.kds_device === 'bar' && !isManager(profile?.role) ? 'bar' : 'kitchen')
+  const bar = device === 'bar'
+  const tick = useNow(1000)
+  const { kitchen_accept_min: acceptMin } = useAcceptLimit()
   const [station, setStation] = useState<(typeof STATIONS)[number]>('all')
   const [sound, setSound] = useState(true)
   const [flash, setFlash] = useState(0)
   const [declining, setDeclining] = useState<string | null>(null)
   const now = useNow(10000)
   const q = useQuery<Ticket[]>(() => supabase.from('orders')
-    .select('id, number, status, table_label, order_type, channel, guests, notes, created_at, ready_at, total, source, zones(name_ar, name_en), lounges(name_ar, name_en), clients(name), order_items(id, name_ar, name_en, qty, status, station, notes, modifiers)')
+    .select('id, number, status, table_label, order_type, channel, guests, notes, created_at, ready_at, total, source, kitchen_late, kitchen_accepted_at, zones(name_ar, name_en), lounges(name_ar, name_en), clients(name), order_items(id, name_ar, name_en, qty, status, station, device, notes, modifiers, menu_items(prep_min_minutes, prep_max_minutes))')
     .or(`status.in.(pending,confirmed,preparing),and(status.eq.ready,ready_at.gt.${new Date(Date.now() - 20 * 60000).toISOString()})`)
     .order('created_at') as any)
   const known = useRef<Set<string> | null>(null)
-  useRealtime(['orders', 'order_items'], () => q.refetch(), 'kds')
+  useRealtime(['orders', 'order_items'], () => q.refetch(), `kds-${device}`)
   useEffect(() => {
     if (!q.data) return
     const ids = new Set(q.data.filter((o) => o.status !== 'ready').map((o) => o.id))
@@ -42,10 +49,12 @@ export default function Kds() {
   }
 
   const tickets = useMemo(() => (q.data || []).map((o) => ({
-    ...o, order_items: o.order_items.filter((i) => i.status !== 'cancelled' && (station === 'all' || i.station === station)),
-  })).filter((o) => o.order_items.length > 0), [q.data, station])
+    ...o, order_items: o.order_items.filter((i) => i.status !== 'cancelled' && (i.device || 'kitchen') === device && (station === 'all' || i.station === station)),
+  })).filter((o) => o.order_items.length > 0), [q.data, station, device])
 
   const pending = tickets.filter((o) => o.status === 'pending')
+  // repeat a short alert every 20 s while an order waits for acceptance
+  useEffect(() => { if (!pending.length || !sound) return; const x = setInterval(() => beep(), 20000); return () => clearInterval(x) }, [pending.length, sound])
   const cols = [
     { key: 'confirmed', label: t('kds_new'), list: tickets.filter((o) => o.status === 'confirmed'), accent: 'bg-info-600' },
     { key: 'preparing', label: t('kds_preparing'), list: tickets.filter((o) => o.status === 'preparing'), accent: 'bg-warning-600' },
@@ -63,14 +72,24 @@ export default function Kds() {
     <div className="relative flex h-full min-h-screen flex-col bg-ink-950 text-white">
       {flash > 0 && <div key={flash} className="anim-flash pointer-events-none fixed inset-0 z-40 border-[6px] border-copper-500" />}
       <header className="relative flex flex-wrap items-center gap-3 border-b border-white/10 bg-ink-900 px-4 py-3">
-        <div className="absolute inset-x-0 top-0 h-1 bg-[#3E9A72]" />
+        <div className={cx('absolute inset-x-0 top-0 h-1', bar ? 'bg-[#7A5BCE]' : 'bg-[#3E9A72]')} />
         <Emblem className="h-8" />
         <div className="me-4">
-          <div className="text-lg font-semibold leading-tight">{t('kds_title')}</div>
+          <div className="flex items-center gap-2 text-lg font-semibold leading-tight">{bar ? <Coffee className="size-5 text-copper-400" /> : <CookingPot className="size-5 text-copper-400" />}{t(bar ? 'bar_title' : 'kds_title')}</div>
           <div className="text-xs text-white/45 num">{new Date(now).toLocaleTimeString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', { hour: '2-digit', minute: '2-digit' })} · {profile?.full_name}</div>
         </div>
+        {isManager(profile?.role) && (
+          <div className="flex gap-1 rounded-full bg-white/5 p-1">
+            {(['kitchen', 'bar'] as const).map((d) => (
+              <button key={d} onClick={() => { setStation('all'); nav(d === 'bar' ? '/bar' : '/kds') }}
+                className={cx('inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition', device === d ? 'bg-white text-ink-900' : 'text-white/60 hover:text-white')}>
+                {d === 'bar' ? <Coffee className="size-4" /> : <CookingPot className="size-4" />}{t(`device_${d}`)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap gap-1 rounded-full bg-white/5 p-1">
-          {STATIONS.map((s) => (
+          {(bar ? BAR_STATIONS : STATIONS).map((s) => (
             <button key={s} onClick={() => setStation(s)}
               className={cx('rounded-full px-4 py-2 text-sm font-medium transition', station === s ? 'brand-gradient text-white' : 'text-white/60 hover:text-white')}>
               {s === 'all' ? t('all') : t(`station_${s}`)}
@@ -89,11 +108,19 @@ export default function Kds() {
 
       {pending.length > 0 && (
         <div className="border-b border-copper-500/30 bg-copper-800/30 px-4 py-3">
-          <div className="mb-2 text-sm font-medium text-copper-300">{t('kds_pending_banner')} ({pending.length})</div>
+          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-copper-300">{t('kds_pending_banner')} ({pending.length}) <span className="text-xs font-normal text-white/50">· {t('accept_within')} {acceptMin} {t('minutes')}</span></div>
           <div className="flex gap-3 overflow-x-auto no-scrollbar">
-            {pending.map((o) => (
-              <div key={o.id} className="flex shrink-0 items-center gap-4 rounded-2xl bg-ink-800 px-4 py-3 animate-[var(--animate-pulse-ring)]">
-                <div className="grid size-14 place-items-center rounded-xl bg-copper-500 text-xl font-bold">{o.table_label || '—'}</div>
+            {pending.map((o) => {
+              const left = acceptMin * 60 - Math.floor((tick - new Date(o.created_at).getTime()) / 1000)
+              const over = left <= 0
+              return (
+              <div key={o.id} className={cx('flex shrink-0 items-center gap-4 rounded-2xl px-4 py-3 animate-[var(--animate-pulse-ring)]', over ? 'bg-danger-600/30 ring-2 ring-danger-600' : 'bg-ink-800')}>
+                <div className="flex flex-col items-center gap-1">
+                  <div className="grid size-14 place-items-center rounded-xl bg-copper-500 text-xl font-bold">{o.table_label || '—'}</div>
+                  <div className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold num', over ? 'bg-danger-600 text-white' : left <= 60 ? 'bg-warning-600 text-white' : 'bg-white/10 text-white/80')} title={t('accept_within_hint')}>
+                    {over ? <Hourglass className="size-3" /> : <Timer className="size-3" />}{over ? `+${Math.floor(-left / 60)}:${String(-left % 60).padStart(2, '0')}` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}
+                  </div>
+                </div>
                 <div>
                   <div className="font-semibold num">{o.number} · {o.clients?.name || t(`ot_${o.order_type}`)}</div>
                   {o.zones && <div className="text-xs text-copper-300">{lang === 'ar' ? o.lounges?.name_ar : o.lounges?.name_en} · {lang === 'ar' ? o.zones.name_ar : o.zones.name_en}</div>}
@@ -111,7 +138,7 @@ export default function Kds() {
                   <button onClick={() => setDeclining(o.id)} className="rounded-full bg-white/10 px-4 py-2.5 text-sm">{t('decline')}</button>
                 </>}
               </div>
-            ))}
+            )})}
           </div>
         </div>
       )}
@@ -149,7 +176,12 @@ function TicketCard({ o, call, now }: { o: Ticket; call: (fn: string, a: Record<
   const { t, lang } = useI18n()
   const age = minsSince(o.created_at)
   void now
-  const late = age >= 20, warn = age >= 12
+  // colour by the preparation time range of the slowest open line, counted from acceptance
+  const since = minsSince(o.kitchen_accepted_at || o.created_at)
+  const open = o.order_items.filter((i) => i.status === 'new' || i.status === 'preparing')
+  const pMin = Math.max(0, ...open.map((i) => i.menu_items?.prep_min_minutes ?? 10))
+  const pMax = Math.max(0, ...open.map((i) => i.menu_items?.prep_max_minutes ?? 20))
+  const late = open.length > 0 && since >= pMax, warn = open.length > 0 && since >= pMin
   const tone = o.status === 'ready' ? 'border-success-600/60' : late ? 'border-danger-600' : warn ? 'border-warning-600' : 'border-white/10'
   const header = o.status === 'ready' ? 'bg-success-600' : late ? 'bg-danger-600' : warn ? 'bg-warning-600' : 'bg-ink-700'
   return (
@@ -159,7 +191,10 @@ function TicketCard({ o, call, now }: { o: Ticket; call: (fn: string, a: Record<
           <div className="text-lg font-bold num leading-tight">{o.table_label || t(`ot_${o.order_type}`)}</div>
           <div className="text-[11px] opacity-80 num">{o.number} · {o.zones ? `${(lang === 'ar' ? o.zones.name_ar : o.zones.name_en).split('—')[0]}${o.clients ? ` · ${o.clients.name}` : ''}` : `${t(`ch_${o.channel}`)}${o.guests ? ` · ${o.guests} ${t('guests')}` : ''}`}</div>
         </div>
-        <div className="flex items-center gap-1 text-lg font-bold num"><Clock className="size-4" />{age}<span className="text-xs font-normal">{t('minutes')}</span></div>
+        <div className="text-end">
+          <div className="flex items-center justify-end gap-1 text-lg font-bold num">{o.kitchen_late && <span title={t('kitchen_late_hint')}><Hourglass className="size-4 text-white" /></span>}<Clock className="size-4" />{age}<span className="text-xs font-normal">{t('minutes')}</span></div>
+          {open.length > 0 && <div className="text-[11px] opacity-80 num">{t('prep_target')} {pMin}–{pMax}</div>}
+        </div>
       </div>
       <div className="divide-y divide-white/5">
         {o.order_items.map((i) => (
@@ -168,7 +203,7 @@ function TicketCard({ o, call, now }: { o: Ticket; call: (fn: string, a: Record<
             className={cx('flex w-full items-start gap-3 px-4 py-2.5 text-start transition hover:bg-white/5', i.status === 'ready' && 'opacity-50')}>
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 text-base font-bold num">{i.qty}</span>
             <div className="min-w-0 flex-1">
-              <div className={cx('text-[15px] font-medium leading-snug', i.status === 'ready' && 'line-through')}>{lang === 'ar' ? i.name_ar : i.name_en}</div>
+              <div className={cx('text-[15px] font-medium leading-snug', i.status === 'ready' && 'line-through')}>{lang === 'ar' ? i.name_ar : i.name_en}{i.menu_items?.prep_min_minutes != null && <span className="ms-2 text-[11px] font-normal text-white/40 num">{i.menu_items.prep_min_minutes}–{i.menu_items.prep_max_minutes}{t('min_short')}</span>}</div>
               {i.modifiers?.length > 0 && <div className="text-xs text-copper-300">+ {i.modifiers.map((m: any) => (lang === 'ar' ? m.name_ar : m.name_en)).join('، ')}</div>}
               {i.notes && <div className="mt-0.5 flex items-center gap-1 text-xs text-warning-100"><StickyNote className="size-3" />{i.notes}</div>}
             </div>
@@ -187,4 +222,10 @@ function TicketCard({ o, call, now }: { o: Ticket; call: (fn: string, a: Record<
       </div>
     </div>
   )
+}
+
+/** Accept window from settings (3 minutes by default). */
+function useAcceptLimit() {
+  const q = useQuery<any>(() => supabase.from('settings').select('kitchen_accept_min').eq('id', 1).maybeSingle() as any)
+  return { kitchen_accept_min: Number(q.data?.kitchen_accept_min) || 3 }
 }

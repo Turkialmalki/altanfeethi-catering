@@ -35,6 +35,7 @@ export const DEMO_ACCOUNTS: { email: string; name: string; role: Role; where?: [
   { email: 'caterer@altanfeethi.demo', name: 'لمى', role: 'caterer' },
   { email: 'chef@altanfeethi.demo', name: 'خالد', role: 'chef', where: ['الرياض', 'Riyadh'] },
   { email: 'chef.jed@altanfeethi.demo', name: 'سلطان', role: 'chef', where: ['جدة', 'Jeddah'] },
+  { email: 'bar@altanfeethi.demo', name: 'بدر', role: 'chef', where: ['باريستا · الرياض', 'Barista · Riyadh'] },
   { email: 'waiter@altanfeethi.demo', name: 'فهد', role: 'waiter', where: ['الرياض · أ، ب', 'Riyadh · A, B'] },
   { email: 'waiter2@altanfeethi.demo', name: 'سارة', role: 'waiter', where: ['الرياض · ج', 'Riyadh · C'] },
   { email: 'waiter3@altanfeethi.demo', name: 'عبدالله', role: 'waiter', where: ['جدة', 'Jeddah'] },

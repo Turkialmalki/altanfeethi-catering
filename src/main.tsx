@@ -91,6 +91,7 @@ function App() {
           <Route path="integration" element={<Guard roles={MGR}><Integration /></Guard>} />
         </Route>
         <Route path="/kds" element={<Guard roles={[...MGR, 'chef']}><Kds /></Guard>} />
+        <Route path="/bar" element={<Guard roles={[...MGR, 'chef']}><Kds device="bar" /></Guard>} />
         <Route path="/t/:code" element={<Suspense fallback={<Splash />}><WebLink /></Suspense>} />
         <Route path="/app/waiter" element={<Guard roles={[...MGR, 'waiter']}><WaiterApp /></Guard>} />
         <Route path="/app/staff" element={<Guard roles={['admin', 'manager', 'caterer', 'staff', 'waiter', 'chef', 'storekeeper']}><StaffApp /></Guard>} />

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { Plus, Trash2, Pencil, BookOpen, Layers } from 'lucide-react'
+import { Plus, Trash2, Pencil, BookOpen, Layers, Coffee, CookingPot, Timer } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useAuth, isManager } from '../../lib/auth'
@@ -14,7 +14,7 @@ const STATIONS = ['hot', 'grill', 'cold', 'pastry', 'drinks']
 export default function MenuPage() {
   const { t, lang, pick } = useI18n()
   const { profile } = useAuth()
-  const canEdit = isManager(profile?.role)
+  const canEdit = isManager(profile?.role) || profile?.role === 'caterer'
   const [cat, setCat] = useState('all')
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<any>(null)
@@ -35,20 +35,21 @@ export default function MenuPage() {
   return (
     <div>
       <PageHeader title={t('nav_menu')} sub={`${(items.data || []).length} ${t('items')}`}
-        actions={canEdit && <><Button variant="outline" icon={<Layers className="size-4" />} onClick={() => setCatMgr(true)}>{t('categories')}</Button><Button icon={<Plus className="size-4" />} onClick={() => setEdit({ name_ar: '', name_en: '', price: 0, station: 'hot', prep_minutes: 15, available: true, category_id: cats.data?.[0]?.id, allergens: [] })}>{t('add_item')}</Button></>} />
+        actions={canEdit && <><Button variant="outline" icon={<Layers className="size-4" />} onClick={() => setCatMgr(true)}>{t('categories')}</Button><Button icon={<Plus className="size-4" />} onClick={() => setEdit({ name_ar: '', name_en: '', price: 0, station: 'hot', prep_min_minutes: 10, prep_max_minutes: 20, available: true, category_id: cats.data?.[0]?.id, allergens: [] })}>{t('add_item')}</Button></>} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={cat} onChange={setCat} items={[{ value: 'all', label: t('all') }, ...(cats.data || []).map((c) => ({ value: c.id, label: pick(c, 'name') }))]} />
+        <Tabs value={cat} onChange={setCat} items={[{ value: 'all', label: t('all') }, ...(cats.data || []).map((c) => ({ value: c.id, label: <span className="inline-flex items-center gap-1.5">{c.device === 'bar' ? <Coffee className="size-3.5" /> : <CookingPot className="size-3.5" />}{pick(c, 'name')}</span> as any }))]} />
         <SearchInput value={q} onChange={setQ} />
       </div>
       <Card>
         {items.loading ? <SkeletonRows /> : (
-          <Table head={[t('item'), t('station'), t('price'), t('cost_portion'), t('food_cost'), t('margin'), t('available'), '']}>
+          <Table head={[t('item'), t('device_station'), t('prep_time'), t('price'), t('cost_portion'), t('food_cost'), t('margin'), t('available'), '']}>
             {rows.map((i) => {
               const c = costOf(i.id); const pct = Number(c?.food_cost_pct || 0)
               return (
                 <tr key={i.id} className="hover:bg-blush-50">
                   <Td><div className="flex items-center gap-3"><DishTile item={i} className="size-11 shrink-0 rounded-xl" icon={cats.data?.find((x) => x.id === i.category_id)?.icon} /><div><div className="font-medium">{pick(i, 'name')}</div><div className="text-xs text-ink-500">{lang === 'ar' ? i.name_en : i.name_ar}</div></div></div></Td>
-                  <Td><Badge>{t(`station_${i.station}`)}</Badge></Td>
+                  <Td>{(() => { const dv = cats.data?.find((x) => x.id === i.category_id)?.device || 'kitchen'; return <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Badge tone={dv === 'bar' ? 'dark' : 'copper'}>{dv === 'bar' ? <Coffee className="me-1 inline size-3" /> : <CookingPot className="me-1 inline size-3" />}{t(`device_${dv}`)}</Badge><Badge>{t(`station_${i.station}`)}</Badge></span> })()}</Td>
+                  <Td className="num whitespace-nowrap"><span className="inline-flex items-center gap-1 text-ink-600"><Timer className="size-3.5 text-ink-400" />{i.prep_min_minutes ?? i.prep_minutes}–{i.prep_max_minutes ?? i.prep_minutes} {t('min_short')}</span></Td>
                   <Td className="font-medium num whitespace-nowrap">{money(i.price, lang)}</Td>
                   <Td className="num whitespace-nowrap">{money(c?.cost_per_portion, lang)}</Td>
                   <Td><Badge tone={pct === 0 ? 'neutral' : pct <= 30 ? 'success' : pct <= 38 ? 'warning' : 'danger'}>{num(pct, lang, 1)}%</Badge></Td>
@@ -73,12 +74,13 @@ export default function MenuPage() {
 
 function ItemForm({ item, cats, onClose, onSaved }: { item: any; cats: any[]; onClose: () => void; onSaved: () => void }) {
   const { t, pick } = useI18n()
-  const [f, setF] = useState({ ...item, allergens: (item.allergens || []).join(', ') })
+  const [f, setF] = useState({ ...item, prep_min_minutes: item.prep_min_minutes ?? item.prep_minutes ?? 10, prep_max_minutes: item.prep_max_minutes ?? item.prep_minutes ?? 20, allergens: (item.allergens || []).join(', ') })
   const [mods, setMods] = useState<any[]>(item.modifiers || [])
   const [busy, setBusy] = useState(false)
   const save = async () => {
+    if (+f.prep_max_minutes < +f.prep_min_minutes) return toast.error(t('prep_range_invalid'))
     setBusy(true)
-    const row = { category_id: f.category_id, name_ar: f.name_ar, name_en: f.name_en, desc_ar: f.desc_ar, desc_en: f.desc_en, price: +f.price, station: f.station, prep_minutes: +f.prep_minutes, available: f.available, featured: !!f.featured, image_url: f.image_url || null, calories: f.calories === '' || f.calories == null ? null : +f.calories, allergens: String(f.allergens || '').split(',').map((s: string) => s.trim()).filter(Boolean), tags: String(f.tags || '').split(',').map((s: string) => s.trim()).filter(Boolean) }
+    const row = { category_id: f.category_id, name_ar: f.name_ar, name_en: f.name_en, desc_ar: f.desc_ar, desc_en: f.desc_en, price: +f.price, station: f.station, prep_min_minutes: +f.prep_min_minutes || 1, prep_max_minutes: Math.max(+f.prep_max_minutes || 0, +f.prep_min_minutes || 1), available: f.available, featured: !!f.featured, image_url: f.image_url || null, calories: f.calories === '' || f.calories == null ? null : +f.calories, allergens: String(f.allergens || '').split(',').map((s: string) => s.trim()).filter(Boolean), tags: String(f.tags || '').split(',').map((s: string) => s.trim()).filter(Boolean) }
     const res = item.id ? await supabase.from('menu_items').update(row).eq('id', item.id).select().single() : await supabase.from('menu_items').insert(row).select().single()
     if (res.error) { setBusy(false); return toast.error(res.error.message) }
     const id = res.data.id
@@ -99,10 +101,16 @@ function ItemForm({ item, cats, onClose, onSaved }: { item: any; cats: any[]; on
         <Field label={t('name_en')}><Input dir="ltr" value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })} /></Field>
         <Field label={`${t('description')} (AR)`}><Textarea value={f.desc_ar || ''} onChange={(e) => setF({ ...f, desc_ar: e.target.value })} /></Field>
         <Field label={`${t('description')} (EN)`}><Textarea dir="ltr" value={f.desc_en || ''} onChange={(e) => setF({ ...f, desc_en: e.target.value })} /></Field>
-        <Field label={t('category')}><Select value={f.category_id} onChange={(e) => setF({ ...f, category_id: e.target.value })}>{cats.map((c) => <option key={c.id} value={c.id}>{pick(c, 'name')}</option>)}</Select></Field>
+        <Field label={t('category')} hint={`${t('goes_to')}: ${t(`device_${cats.find((c) => c.id === f.category_id)?.device || 'kitchen'}`)}`}><Select value={f.category_id} onChange={(e) => setF({ ...f, category_id: e.target.value })}>{cats.map((c) => <option key={c.id} value={c.id}>{pick(c, 'name')} · {t(`device_${c.device || 'kitchen'}`)}</option>)}</Select></Field>
         <Field label={t('station')}><Select value={f.station} onChange={(e) => setF({ ...f, station: e.target.value })}>{STATIONS.map((s) => <option key={s} value={s}>{t(`station_${s}`)}</option>)}</Select></Field>
         <Field label={`${t('price')} (${t('sar')})`}><Input type="number" step="0.5" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
-        <Field label={`${t('prep_time')} (${t('minutes')})`}><Input type="number" value={f.prep_minutes} onChange={(e) => setF({ ...f, prep_minutes: e.target.value })} /></Field>
+        <Field label={`${t('prep_time_range')} (${t('minutes')})`} hint={t('prep_range_hint')}>
+          <div className="flex items-center gap-2" dir="ltr">
+            <Input type="number" min={1} value={f.prep_min_minutes} onChange={(e) => setF({ ...f, prep_min_minutes: e.target.value })} aria-label={t('from')} />
+            <span className="text-ink-400">–</span>
+            <Input type="number" min={1} value={f.prep_max_minutes} onChange={(e) => setF({ ...f, prep_max_minutes: e.target.value })} aria-label={t('to')} />
+          </div>
+        </Field>
         <Field label={t('allergens')} hint="gluten, dairy, nuts…"><Input dir="ltr" value={Array.isArray(f.allergens) ? f.allergens.join(', ') : f.allergens || ''} onChange={(e) => setF({ ...f, allergens: e.target.value })} /></Field>
         <Field label={t('calories')}><Input type="number" value={f.calories ?? ''} onChange={(e) => setF({ ...f, calories: e.target.value })} /></Field>
         <Field label={t('tags')} hint="spicy, vegan, chef…"><Input dir="ltr" value={Array.isArray(f.tags) ? f.tags.join(', ') : f.tags || ''} onChange={(e) => setF({ ...f, tags: e.target.value })} /></Field>
@@ -182,29 +190,34 @@ function RecipeEditor({ item, onClose }: { item: any; onClose: () => void }) {
 function CategoryManager({ cats, onClose, onChanged }: { cats: any[]; onClose: () => void; onChanged: () => void }) {
   const { t } = useI18n()
   const [rows, setRows] = useState<any[]>(cats)
-  const [n, setN] = useState({ name_ar: '', name_en: '', icon: 'chef' })
+  const [n, setN] = useState({ name_ar: '', name_en: '', icon: 'chef', device: 'kitchen' })
   const run = async (p: PromiseLike<{ error: any }>) => { const { error } = await p; if (error) toast.error(/foreign key/.test(error.message) ? t('err_category_in_use') : t(errKey(error))); else { toast.success(t('saved')); onChanged() } return !error }
   return (
     <Modal open onClose={onClose} title={t('categories')} wide>
+      <p className="mb-3 text-sm text-ink-500">{t('category_device_hint')}</p>
       <div className="space-y-2">
         {rows.map((c, i) => (
-          <div key={c.id} className="grid grid-cols-[1fr_1fr_110px_70px_auto_auto] items-center gap-2">
+          <div key={c.id} className="grid grid-cols-[1fr_1fr_130px_90px_60px_auto_auto] items-center gap-2">
             <Input value={c.name_ar} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, name_ar: e.target.value } : x))} onBlur={() => run(supabase.from('menu_categories').update({ name_ar: c.name_ar }).eq('id', c.id))} />
             <Input dir="ltr" value={c.name_en} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, name_en: e.target.value } : x))} onBlur={() => run(supabase.from('menu_categories').update({ name_en: c.name_en }).eq('id', c.id))} />
+            <Select value={c.device || 'kitchen'} onChange={(e) => { const v = e.target.value; setRows(rows.map((x, j) => j === i ? { ...x, device: v } : x)); run(supabase.from('menu_categories').update({ device: v }).eq('id', c.id)) }}>
+              <option value="kitchen">{t('device_kitchen')}</option><option value="bar">{t('device_bar')}</option>
+            </Select>
             <Input dir="ltr" value={c.icon || ''} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, icon: e.target.value } : x))} onBlur={() => run(supabase.from('menu_categories').update({ icon: c.icon }).eq('id', c.id))} />
             <Input type="number" value={c.sort} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, sort: +e.target.value } : x))} onBlur={() => run(supabase.from('menu_categories').update({ sort: c.sort }).eq('id', c.id))} />
             <Toggle checked={c.active !== false} onChange={(v) => { setRows(rows.map((x, j) => j === i ? { ...x, active: v } : x)); run(supabase.from('menu_categories').update({ active: v }).eq('id', c.id)) }} />
             <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={async () => { if (await run(supabase.from('menu_categories').delete().eq('id', c.id))) setRows(rows.filter((x) => x.id !== c.id)) }} />
           </div>
         ))}
-        <div className="grid grid-cols-[1fr_1fr_110px_auto] items-center gap-2 border-t border-ink-100 pt-3">
+        <div className="grid grid-cols-[1fr_1fr_130px_90px_auto] items-center gap-2 border-t border-ink-100 pt-3">
           <Input placeholder={t('name_ar')} value={n.name_ar} onChange={(e) => setN({ ...n, name_ar: e.target.value })} />
           <Input dir="ltr" placeholder={t('name_en')} value={n.name_en} onChange={(e) => setN({ ...n, name_en: e.target.value })} />
+          <Select value={n.device} onChange={(e) => setN({ ...n, device: e.target.value })}><option value="kitchen">{t('device_kitchen')}</option><option value="bar">{t('device_bar')}</option></Select>
           <Input dir="ltr" placeholder="icon" value={n.icon} onChange={(e) => setN({ ...n, icon: e.target.value })} />
           <Button icon={<Plus className="size-4" />} disabled={!n.name_ar || !n.name_en} onClick={async () => {
             const { data, error } = await supabase.from('menu_categories').insert({ ...n, sort: rows.length + 1 }).select().single()
             if (error) return toast.error(t(errKey(error)))
-            setRows([...rows, data]); setN({ name_ar: '', name_en: '', icon: 'chef' }); onChanged()
+            setRows([...rows, data]); setN({ name_ar: '', name_en: '', icon: 'chef', device: 'kitchen' }); onChanged()
           }}>{t('add')}</Button>
         </div>
       </div>

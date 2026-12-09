@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 
 export type Role = 'admin' | 'manager' | 'caterer' | 'chef' | 'waiter' | 'staff' | 'storekeeper' | 'customer'
-export type Profile = { id: string; full_name: string; role: Role; phone: string | null; job_title: string | null; locale: string }
+export type Profile = { id: string; full_name: string; role: Role; phone: string | null; job_title: string | null; locale: string; kds_device?: 'kitchen' | 'bar' | null }
 
 type Ctx = { session: Session | null; profile: Profile | null; loading: boolean; signOut: () => Promise<void>; refresh: () => Promise<void> }
 const AuthCtx = createContext<Ctx>(null as unknown as Ctx)
@@ -15,7 +15,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = async (s: Session | null) => {
     if (!s) { setProfile(null); return }
-    const { data } = await supabase.from('profiles').select('id, full_name, role, phone, job_title, locale').eq('id', s.user.id).single()
+    const { data } = await supabase.from('profiles').select('id, full_name, role, phone, job_title, locale, kds_device').eq('id', s.user.id).single()
     setProfile(data as Profile)
   }
 
