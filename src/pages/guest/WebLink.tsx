@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { UtensilsCrossed, ShoppingBag, ReceiptText, Smartphone, UserRound, ChevronLeft, ScanLine, BellRing as Bell, CheckCircle2, MapPin, ShieldCheck, Plane, QrCode, LogOut, MessageSquareText, BellRing, X } from 'lucide-react'
+import { UtensilsCrossed, ShoppingBag, ReceiptText, Smartphone, UserRound, ChevronLeft, ScanLine, BellRing as Bell, CheckCircle2, MapPin, ShieldCheck, Plane, QrCode, LogOut, MessageSquareText, BellRing, X, Sparkles } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useAuth } from '../../lib/auth'
@@ -17,6 +17,13 @@ import {
 
 type Info = { table_id: string; code: string; label: string; zone: { name_ar: string; name_en: string }; lounge: { name_ar: string; name_en: string; provider: string }; terminal: { name_ar: string; name_en: string } }
 type Step = 'loading' | 'error' | 'welcome' | 'browse' | 'mobile' | 'pick' | 'otp' | 'blocked' | 'app'
+
+/** Checked-in demo guests at Riyadh (see the demo script). */
+export const DEMO_GUESTS = [
+  { phone: '0555000222', name: 'ريم العنزي' },
+  { phone: '0555000111', name: 'ليلى الحربي' },
+  { phone: '0555000555', name: 'هند الدوسري' },
+]
 
 /** Catering web link: /t/:code from the table's NFC tag or QR code. No skip — every request is tied to a contact. */
 export default function WebLink() {
@@ -38,6 +45,24 @@ export default function WebLink() {
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   const [intent, setIntent] = useState<'order' | 'call' | null>(null)
   const pendingKey = `wl-pending-cart-${code.toLowerCase()}`
+  const [params, setParams] = useSearchParams()
+
+  /** Demo shortcut: verify a checked-in demo guest in one tap (the backend returns the code in demo mode). */
+  const quickGuest = async (g: { phone: string; name: string }, call = false) => {
+    setBusy(true)
+    try { localStorage.removeItem(storeKey) } catch { /* ignore */ }
+    const r1 = await supabase.rpc('wl_request_otp', { p_code: code, p_phone: g.phone })
+    if (r1.error) { setBusy(false); setStep('welcome'); return toast.error(t(errKey(r1.error))) }
+    const d = r1.data as any
+    const c = (d.contacts as any[]).find((x) => x.name === g.name) || d.contacts[0]
+    const r2 = await supabase.rpc('wl_verify', { p_code: code, p_phone: g.phone, p_client: c.id, p_otp: d.demo_code })
+    setBusy(false)
+    if (r2.error) { setStep('welcome'); return toast.error(t(errKey(r2.error))) }
+    const tk = (r2.data as any).token
+    try { localStorage.setItem(storeKey, tk) } catch { /* ignore */ }
+    setIntent(call ? 'call' : null); setToken(tk); haptic(30); setStep('app')
+    toast.success(`${t('hello')} ${(r2.data as any).first_name || ''} 👋`)
+  }
 
   useEffect(() => {
     (async () => {
@@ -51,6 +76,14 @@ export default function WebLink() {
         if (r.error) { setErr(errKey(r.error)); setStep(errKey(r.error) === 'err_not_checked_in' ? 'blocked' : 'error'); return }
         const tk = (r.data as any).token; setToken(tk); try { localStorage.setItem(storeKey, tk) } catch { /* ignore */ }
         setStep('app'); return
+      }
+      // /t/<code>?guest=0555000222[&name=…][&call=1] — opened from the demo control center
+      const gp = params.get('guest')
+      if (gp) {
+        const g = DEMO_GUESTS.find((x) => x.phone === gp) || { phone: gp, name: params.get('name') || '' }
+        const call = params.get('call') === '1'
+        setParams({}, { replace: true })
+        await quickGuest(g, call); return
       }
       setStep(token ? 'app' : 'welcome')
     })()
@@ -100,7 +133,7 @@ export default function WebLink() {
   )
 
   if (step === 'browse' && info) return <BrowseMenu code={code} info={info} pendingKey={pendingKey} onBack={() => setStep('welcome')} onVerify={() => { setIntent('order'); setStep('mobile') }} />
-  if (step === 'app' && token) return <GuestApp token={token} pendingKey={pendingKey} startOnCall={intent === 'call'} onExpired={() => { try { localStorage.removeItem(storeKey) } catch { /* ignore */ } setToken(null); setStep('welcome') }} />
+  if (step === 'app' && token) return <GuestApp key={token} token={token} pendingKey={pendingKey} startOnCall={intent === 'call'} onExpired={() => { try { localStorage.removeItem(storeKey) } catch { /* ignore */ } setToken(null); setStep('welcome') }} />
 
   return (
     <div className="ios-bg min-h-dvh">
@@ -162,6 +195,18 @@ export default function WebLink() {
                   <span className="flex-1"><span className="block text-[15px] font-semibold">{t('member_login')}</span><span className="block text-[12px] text-ink-500">{t('member_login_sub')}</span></span>
                   <ChevronLeft className="size-4 text-ink-300 ltr:rotate-180" />
                 </button>
+              </div>
+              <div className="mt-6 rounded-[20px] border border-dashed border-copper-300 bg-blush-50/70 p-3.5">
+                <div className="mb-2.5 flex items-center gap-2 text-[13px] font-semibold text-copper-800"><Sparkles className="size-4" />{lang === 'ar' ? 'دخول سريع للعرض التجريبي' : 'Demo quick sign-in'}<span className="text-[11px] font-normal text-ink-400">· {lang === 'ar' ? 'بدون رمز' : 'no code needed'}</span></div>
+                <div className="grid grid-cols-3 gap-2">
+                  {DEMO_GUESTS.map((g) => (
+                    <button key={g.phone} disabled={busy} onClick={() => quickGuest(g)} className="press flex flex-col items-center gap-1 rounded-2xl bg-white px-2 py-3 shadow-sm disabled:opacity-50">
+                      <span className="grid size-10 place-items-center rounded-full brand-gradient text-[15px] font-bold text-white">{g.name.slice(0, 1)}</span>
+                      <span className="text-[13px] font-semibold leading-tight">{g.name.split(' ')[0]}</span>
+                      <span className="text-[10px] text-ink-400 num" dir="ltr">{g.phone}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="mt-auto flex items-center justify-center gap-1.5 pt-8 text-[12px] text-ink-400"><ShieldCheck className="size-4" />{t('wl_contact_note')}</div>
             </div>

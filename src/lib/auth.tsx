@@ -34,7 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session, profile, loading,
       signOut: async () => {
         const back = profile?.role === 'customer' && sessionStorage.getItem('member_table')
-        await supabase.auth.signOut(); setProfile(null)
+        await supabase.auth.signOut({ scope: 'local' }); setProfile(null)
         window.location.assign(back ? `/t/${back}` : '/')
       },
       refresh: () => loadProfile(session),

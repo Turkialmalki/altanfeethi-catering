@@ -2,6 +2,7 @@ import { StrictMode, lazy, Suspense, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
+import Demo from './pages/Demo'
 import { LiveNotifier } from './components/LiveNotifier'
 import './index.css'
 import { I18nProvider, useI18n } from './lib/i18n'
@@ -70,6 +71,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/demo" element={<Demo />} />
         <Route path="/login/*" element={<Navigate to="/" replace />} />
         <Route path="/guest" element={<Guard roles={['customer']}><GuestOnly /></Guard>} />
         <Route path="/admin" element={<Guard roles={[...MGR, 'caterer', 'storekeeper', 'chef']}><AdminLayout /></Guard>}>

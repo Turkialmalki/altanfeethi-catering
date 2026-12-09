@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type React from 'react'
 import { Navigate, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Eye, EyeOff, Loader2, QrCode, Lock, Mail, LogOut } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, Loader2, QrCode, Lock, Mail, LogOut, PlayCircle } from 'lucide-react'
 import { supabase, errKey } from '../lib/supabase'
 import { useI18n } from '../lib/i18n'
 import { useAuth, homeFor, type Role } from '../lib/auth'
@@ -30,9 +30,7 @@ export default function Login() {
   const [busy, setBusy] = useState<string | null>(null)
     const L = lang === 'ar' ? 0 : 1
 
-  const dest = (r: Role) => (r === 'customer' && member ? next! : homeFor(r))
-  if (!loading && session && profile && !busy) return <Navigate to={dest(profile.role)} replace />
-
+  const dest = (r: Role) => (r === 'customer' && member ? next! : r !== 'customer' && next?.startsWith('/') && !next.startsWith('//') ? next : homeFor(r))
   const signIn = async (e: string, p: string) => {
     if (!e || !p) return
     setBusy(e)
@@ -40,13 +38,38 @@ export default function Login() {
     if (error) { setBusy(null); return toast.error(t(errKey(error) === 'err_generic' ? 'err_bad_login' : errKey(error))) }
     const { data: prof } = await supabase.from('profiles').select('role, active, full_name').eq('id', data.user.id).single()
     const role = prof?.role as Role | undefined
-    if (!prof?.active) { await supabase.auth.signOut(); setBusy(null); return toast.error(t('err_account_inactive')) }
-    if (role === 'customer' && !member) { await supabase.auth.signOut(); setBusy(null); return toast.info(t('guest_no_account')) }
-    if (role !== 'customer' && member) { await supabase.auth.signOut(); setBusy(null); return toast.error(t('err_not_member')) }
+    if (!prof?.active) { await supabase.auth.signOut({ scope: 'local' }); setBusy(null); return toast.error(t('err_account_inactive')) }
+    if (role === 'customer' && !member) { await supabase.auth.signOut({ scope: 'local' }); setBusy(null); return toast.info(t('guest_no_account')) }
+    if (role !== 'customer' && member) { await supabase.auth.signOut({ scope: 'local' }); setBusy(null); return toast.error(t('err_not_member')) }
     setBusy(null)
     toast.success(`${t('hello')} ${(prof?.full_name || '').replace(/^الشيف\s+/, '').split(' ')[0]} 👋`)
     nav(dest(role!), { replace: true })
   }
+  // one-click demo links: /login?as=waiter2&next=/app/waiter signs in as that demo person (and switches if someone else is signed in here)
+  const as = params.get('as')
+  const asAcc = as ? [...DEMO_ACCOUNTS, MEMBER_DEMO].find((d) => d.email.split('@')[0] === as) || null : null
+  const asMismatch = !!asAcc && !!session && session.user.email !== asAcc.email
+  const autoRan = useRef(false)
+  useEffect(() => {
+    if (!asAcc || loading || autoRan.current) return
+    if (session && session.user.email === asAcc.email) return
+    autoRan.current = true
+    ;(async () => {
+      if (session) await supabase.auth.signOut({ scope: 'local' })
+      signIn(asAcc.email, DEMO_PASSWORD)
+    })()
+  }, [loading, session?.user.email]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!loading && session && profile && !busy && !asMismatch) return <Navigate to={dest(profile.role)} replace />
+  if (asAcc) return (
+    <div className="ios-bg grid min-h-dvh place-items-center p-6 text-center">
+      <div className="anim-pop">
+        <div className="mx-auto grid size-20 place-items-center rounded-full brand-gradient text-[28px] font-bold text-white shadow-[var(--shadow-pop)]">{asAcc.name.slice(0, 1)}</div>
+        <div className="mt-5 text-[22px] font-bold">{lang === 'ar' ? `الدخول كـ ${asAcc.name}` : `Signing in as ${asAcc.name}`}</div>
+        <div className="mt-2 inline-flex items-center gap-2 text-[14px] text-ink-500"><Loader2 className="size-4 animate-spin" />{lang === 'ar' ? 'لحظة…' : 'One moment…'}</div>
+      </div>
+    </div>
+  )
+
 
   const groups = PORTALS.map((p) => ({ p, list: DEMO_ACCOUNTS.filter((d) => p.roles.includes(d.role)) })).filter((g) => g.list.length)
 
@@ -82,6 +105,13 @@ export default function Login() {
           <div className="anim-slide w-full max-w-[420px]">
             {member && (
               <button onClick={() => nav(next!)} className="press mb-5 inline-flex items-center gap-1.5 text-[14px] font-medium text-copper-700"><ArrowLeft className="size-4 ltr:rotate-180" />{t('back_to_table')}</button>
+            )}
+            {!member && (
+              <Link to="/demo" className="press mb-5 flex items-center gap-3 rounded-2xl bg-ink-900 px-4 py-3 text-white shadow-[var(--shadow-card)]">
+                <span className="grid size-9 place-items-center rounded-xl brand-gradient"><PlayCircle className="size-5" /></span>
+                <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{lang === 'ar' ? 'مركز العرض التجريبي' : 'Demo control center'}</span><span className="block text-[12px] text-white/60">{lang === 'ar' ? 'كل شاشة بنقرة واحدة' : 'Every screen in one click'}</span></span>
+                <ArrowLeft className="size-4 text-white/60 ltr:rotate-180" />
+              </Link>
             )}
             <h2 className="text-[34px] font-bold leading-tight tracking-tight">{member ? t('member_login') : t('sign_in')}</h2>
             <p className="mt-1.5 text-[15px] text-ink-500">{member ? t('member_login_hint') : t('one_login_hint')}</p>

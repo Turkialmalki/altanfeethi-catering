@@ -4,7 +4,8 @@ const url = import.meta.env.VITE_SUPABASE_URL || 'https://jqolksbjgobfbtstpxtd.s
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_2AiqptfZidTB5JblsNX40g_eSV-yrqA'
 
 export const supabase = createClient(url, key, {
-  auth: { persistSession: true, autoRefreshToken: true },
+  // Each browser tab keeps its own sign-in, so kitchen, bar, waiter and admin can run side by side in one browser.
+  auth: { persistSession: true, autoRefreshToken: true, storage: typeof window !== 'undefined' ? window.sessionStorage : undefined },
   realtime: { params: { eventsPerSecond: 20 } },
 })
 
