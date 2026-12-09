@@ -79,7 +79,7 @@ function App() {
           <Route path="events/:id" element={<Guard roles={MGR}><EventDetail /></Guard>} />
           <Route path="invoices" element={<Guard roles={MGR}><Invoices /></Guard>} />
           <Route path="clients" element={<Guard roles={MGR}><Clients /></Guard>} />
-          <Route path="inventory" element={<Guard roles={[...STOCK, 'chef']}><Inventory /></Guard>} />
+          <Route path="inventory" element={<Guard roles={[...STOCK, 'chef', 'caterer']}><Inventory /></Guard>} />
           <Route path="purchasing" element={<Guard roles={STOCK}><Purchasing /></Guard>} />
           <Route path="stock-live" element={<Guard roles={[...STOCK, 'chef']}><LiveStock /></Guard>} />
           <Route path="team" element={<Guard roles={MGR}><Team /></Guard>} />

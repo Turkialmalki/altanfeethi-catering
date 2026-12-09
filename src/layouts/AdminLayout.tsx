@@ -37,7 +37,7 @@ const groups: { key: string; items: Item[] }[] = [
   ] },
   { key: 'grp_stock', items: [
     { to: '/admin/stock-live', key: 'nav_stock_live', icon: Activity, roles: [...MGR, 'storekeeper', 'chef'] },
-    { to: '/admin/inventory', key: 'nav_inventory', icon: Boxes, roles: [...MGR, 'storekeeper', 'chef'] },
+    { to: '/admin/inventory', key: 'nav_inventory', icon: Boxes, roles: [...MGR, 'storekeeper', 'chef', 'caterer'] },
     { to: '/admin/purchasing', key: 'nav_purchasing', icon: Truck, roles: [...MGR, 'storekeeper'] },
   ] },
   { key: 'grp_team', items: [
