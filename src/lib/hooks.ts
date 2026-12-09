@@ -1,3 +1,4 @@
+import { bell } from './sound'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 
@@ -52,18 +53,6 @@ export const getPosition = () => new Promise<{ lat: number; lng: number } | null
   navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { timeout: 6000 })
 })
 
-export const beep = () => {
-  try {
-    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)()
-    const play = (f: number, at: number) => {
-      const o = ctx.createOscillator(), g = ctx.createGain()
-      o.frequency.value = f; o.type = 'sine'; o.connect(g); g.connect(ctx.destination)
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + at)
-      g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + at + 0.02)
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.25)
-      o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.3)
-    }
-    play(880, 0); play(1320, 0.18)
-  } catch { /* ignore */ }
-}
+/** The app's alert sound: a service-bell strike (see lib/sound). */
+export const beep = () => bell('normal')
 export const haptic = (ms = 12) => { try { navigator.vibrate?.(ms) } catch { /* ignore */ } }

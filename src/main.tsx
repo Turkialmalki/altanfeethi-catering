@@ -2,6 +2,7 @@ import { StrictMode, lazy, Suspense, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
+import { LiveNotifier } from './components/LiveNotifier'
 import './index.css'
 import { I18nProvider, useI18n } from './lib/i18n'
 import { AuthProvider, homeFor, useAuth, type Role } from './lib/auth'
@@ -65,6 +66,7 @@ function App() {
   return (
     <>
       <Toaster position="top-center" richColors dir={dir} toastOptions={{ style: { fontFamily: 'Readex Pro' } }} />
+      <LiveNotifier />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />

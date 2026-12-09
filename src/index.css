@@ -189,11 +189,23 @@ img { -webkit-user-drag: none; }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
 
 /* incoming waiter call */
-@keyframes ring-pulse { 0% { transform: scale(.7); opacity: .9 } 100% { transform: scale(1.9); opacity: 0 } }
-.ring-pulse { animation: ring-pulse 1.8s cubic-bezier(.2,.7,.3,1) infinite; }
+@keyframes ring-wave { 0% { transform: scale(.7); opacity: .9 } 100% { transform: scale(1.9); opacity: 0 } }
+.ring-pulse, .ring-wave { animation: ring-wave 1.8s cubic-bezier(.2,.7,.3,1) infinite; }
 @keyframes bell-shake { 0%, 60%, 100% { transform: rotate(0) } 10%, 30%, 50% { transform: rotate(-14deg) } 20%, 40% { transform: rotate(14deg) } }
 .bell-shake { animation: bell-shake 1.6s ease-in-out infinite; transform-origin: 50% 20%; }
 @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
 .anim-fade { animation: fade-in .25s ease-out both; }
 
 @keyframes track-run { 0% { transform: translateX(-110%); } 100% { transform: translateX(220%); } }
+
+/* live notification banners */
+@keyframes notif-in { 0% { transform: translateY(-120%) scale(.92); opacity: 0 } 60% { transform: translateY(6%) scale(1.02); opacity: 1 } 100% { transform: translateY(0) scale(1); opacity: 1 } }
+@keyframes notif-out { to { transform: translateY(-120%) scale(.95); opacity: 0 } }
+@keyframes notif-progress { from { transform: scaleX(1) } to { transform: scaleX(0) } }
+@keyframes notif-pop { 0%, 100% { transform: scale(1) } 40% { transform: scale(1.18) } }
+.notif-in { animation: notif-in .55s cubic-bezier(.2,.9,.3,1.2) both; }
+.notif-out { animation: notif-out .26s ease-in both; }
+.notif-progress { animation-name: notif-progress; animation-timing-function: linear; animation-fill-mode: both; }
+.notif-pop { animation: notif-pop 1.4s ease-in-out infinite; }
+.bell-wiggle { animation: bell-shake .9s ease-in-out 2; transform-origin: 50% 15%; }
+@media (prefers-reduced-motion: reduce) { .notif-in, .notif-out, .notif-pop, .ring-wave, .ring-pulse, .bell-shake, .bell-wiggle { animation: none !important; } }

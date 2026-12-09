@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { useI18n } from '../lib/i18n'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
-import { useQuery, useRealtime, beep } from '../lib/hooks'
+import { useQuery, useRealtime } from '../lib/hooks'
 import { fmtDateTime } from '../lib/format'
 import { cx } from './ui'
 import { enablePush, pushPermission, needsInstall, syncPush } from '../lib/push'
@@ -37,13 +37,14 @@ export function NotificationsBell({ dark }: { dark?: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const seen = useRef<Set<string> | null>(null)
+  const [wiggle, setWiggle] = useState(0)
   const q = useQuery<Notif[]>(() => supabase.from('notifications').select('*').eq('profile_id', profile?.id || '').order('created_at', { ascending: false }).limit(30), [profile?.id])
   useRealtime(['notifications'], () => q.refetch(), 'notif')
   useEffect(() => {
     if (!q.data) return
     if (seen.current) {
       const fresh = q.data.filter((n) => !seen.current!.has(n.id) && !n.read)
-      fresh.slice(0, 2).forEach((n) => { const x = nt(n, lang); toast(x.title, { description: x.body || undefined }); beep() })
+      if (fresh.length) { setWiggle((w) => w + 1) }  // the banner and sound come from LiveNotifier
     }
     seen.current = new Set(q.data.map((n) => n.id))
   }, [q.data]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -68,7 +69,7 @@ export function NotificationsBell({ dark }: { dark?: boolean }) {
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen(!open)} aria-label={t('notifications')}
         className={cx('relative grid size-9 place-items-center rounded-full transition', dark ? 'glass text-white' : 'border border-ink-200 bg-white text-ink-700 hover:border-copper-400')}>
-        <Bell className="size-4" />
+        <Bell key={wiggle} className={cx('size-4', wiggle > 0 && 'bell-wiggle')} />
         {unread > 0 && <span className="absolute -top-1 -end-1 grid min-w-5 h-5 place-items-center rounded-full bg-copper-500 px-1 text-[10px] font-bold text-white num animate-[var(--animate-pulse-ring)]">{unread}</span>}
       </button>
       {open && (

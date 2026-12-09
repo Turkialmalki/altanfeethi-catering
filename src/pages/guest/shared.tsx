@@ -6,6 +6,7 @@ import {
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { haptic } from '../../lib/hooks'
+import { bell } from '../../lib/sound'
 import { money, fmtTime, uid } from '../../lib/format'
 import { DishTile, CatIcon } from '../../components/common'
 import { Sheet, Cta, Chip, Tracker, SuccessMark } from '../../components/ios'
@@ -411,7 +412,7 @@ export function LiveStrip({ orders, wr, onCall, onCancelWr, busy, onOpen }: { or
   const steps = [t('gst_received'), t('gst_preparing'), t('gst_ready'), t('gst_delivered')]
   const prev = useRef<Record<string, string>>({})
   useEffect(() => {
-    open.forEach((o) => { const p = prev.current[o.id]; if (p && p !== o.status) { haptic(40); toast.success(`${o.number} · ${t(`gst_${o.status}`)}`) } })
+    open.forEach((o) => { const p = prev.current[o.id]; if (p && p !== o.status) { haptic(40); bell(o.status === 'ready' ? 'urgent' : 'soft'); toast.success(`${o.number} · ${t(`gst_${o.status}`)}`) } })
     prev.current = Object.fromEntries(orders.map((o) => [o.id, o.status]))
   }, [orders]) // eslint-disable-line react-hooks/exhaustive-deps
   return (

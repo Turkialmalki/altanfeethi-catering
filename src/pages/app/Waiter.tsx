@@ -196,9 +196,9 @@ function useInbox(zoneIds: string[], me: string) {
     if (readySeen.current) {
       const fresh = ready.filter((o) => !readySeen.current!.has(o.id))
       if (fresh.length) {
-        beep(); setTimeout(beep, 300); setTimeout(beep, 600)
-        try { navigator.vibrate?.([120, 60, 120, 60, 300]) } catch { /* ignore */ }
-        fresh.forEach((o) => toast.success(`${tRef.current('order_ready_pickup')} · ${tRef.current('table')} ${o.table_label}`, { description: o.number, duration: 8000 }))
+        // orders nobody was notified about by name (unassigned) still get the bell here; assigned ones get the banner
+        if (fresh.some((o) => !o.assigned_to)) { beep(); try { navigator.vibrate?.([120, 60, 120, 60, 300]) } catch { /* ignore */ } }
+        void tRef
       }
     }
     readySeen.current = new Set(ready.map((o) => o.id))
@@ -401,6 +401,7 @@ function IncomingCall({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
   const now = useNow(1000)
   useEffect(() => {
     if (!call) return
+    ;(window as any).__callRinging = true
     const ring = () => { beep(); setTimeout(beep, 450); try { navigator.vibrate?.([220, 120, 220, 120, 220]) } catch { /* ignore */ } }
     ring()
     const x = setInterval(ring, 4000)
@@ -408,7 +409,7 @@ function IncomingCall({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
       navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification(`🛎️ ${t('waiter_call')} — ${call.dining_tables?.label ?? ''}`,
         { body: `${call.clients?.name ?? ''} · ${pick(call.zones, 'name')}`, tag: `call-${call.id}`, data: { link: '/app/waiter' } })).catch(() => {})
     }
-    return () => clearInterval(x)
+    return () => { clearInterval(x); (window as any).__callRinging = false }
   }, [call?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!call) return null
   const secs = Math.max(0, Math.floor((now - new Date(call.created_at).getTime()) / 1000))
