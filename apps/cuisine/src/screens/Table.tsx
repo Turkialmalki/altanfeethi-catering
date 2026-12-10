@@ -113,7 +113,7 @@ export default function Table() {
       <Live o={T.state.orders.find((x) => x.id === liveId) || null} table={T.info.label} onClose={() => setLiveId(null)}
         onCallWaiter={async () => { try { await rpc('wl_call_waiter', { p_token: T.token }); bell(); toast.success(t('waiter_sent')); T.refresh() } catch (e) { toast.error(t(`e_${errCode(e)}`)) } }}
         onRate={(o) => setRateFor(o)} onAgain={again} />
-      <RatePrompt o={rateFor} token={T.token!} onClose={() => { if (rateFor) dismissRate(rateFor.id); setRateFor(null) }} onDone={() => { setRateFor(null); T.refresh() }} />
+      <RatePrompt o={rateFor} token={T.token!} onClose={() => { T.state?.orders.filter((x) => ['served', 'completed'].includes(x.status) && !x.rating).forEach((x) => dismissRate(x.id)); setRateFor(null) }} onDone={() => { setRateFor(null); T.refresh() }} />
       <Confetti fire={boom} />
       {fly.node}
     </>

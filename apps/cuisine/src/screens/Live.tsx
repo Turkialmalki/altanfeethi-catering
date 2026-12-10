@@ -7,7 +7,7 @@ import { Avatar, Money, cx, haptic, useNow } from '../ui/kit'
 import { progress, clock } from '../ui/Pass'
 import { Rolling, spring, soft } from '../ui/motion'
 
-const ROUTE = 'M300 64 C 304 150, 196 150, 186 222 S 96 282, 92 352'
+const ROUTE = 'M300 64 C 304 146, 196 140, 186 206 S 96 262, 92 318'
 
 /** Uber-style live order: a dark lounge "map" with the route from the kitchen to the table, and a sheet with the countdown, the waiter and the dishes. */
 export default function Live({ o, table, onClose, onCallWaiter, onRate, onAgain }: { o: Order | null; table: string; onClose: () => void; onCallWaiter: () => void; onRate: (o: Order) => void; onAgain: (o: Order) => void }) {
@@ -34,6 +34,7 @@ function Body({ o, table, onClose, onCallWaiter, onRate, onAgain }: { o: Order; 
   const at = ({ pending: 0, confirmed: 1, preparing: 1, ready: 2, served: 3, completed: 3 } as Record<string, number>)[o.status] ?? 0
   const steps = t('steps').split('|')
   const name = (i: Order['items'][number]) => (lang === 'ar' ? i.name_ar : i.name_en)
+  const many = new Set(o.items.map((i) => i.for_id)).size > 1
 
   return (
     <>
@@ -107,7 +108,7 @@ function Body({ o, table, onClose, onCallWaiter, onRate, onAgain }: { o: Order; 
                 <div className="size-12 shrink-0 overflow-hidden rounded-xl bg-blush-100">{i.image_url && <img src={i.image_url} alt="" className="size-full object-cover" />}</div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[15px] font-medium"><span className="text-ink-400 num">{i.qty}× </span>{name(i)}</div>
-                  {(i.for || i.notes) && <div className="truncate text-[12px] text-ink-500">{[i.for, i.notes].filter(Boolean).join(' — ')}</div>}
+                  {((many && i.for) || i.notes) && <div className="truncate text-[12px] text-ink-500">{[many ? i.for : null, i.notes].filter(Boolean).join(' — ')}</div>}
                 </div>
                 <ItemState s={i.status} />
               </motion.div>
@@ -172,7 +173,7 @@ function Map({ p, table, status }: { p: number; table: string; status: string })
         <foreignObject x="-12" y="-12" width="24" height="24"><ChefHat className="size-6 text-white/80" /></foreignObject>
       </g>
       {/* the table */}
-      <g transform="translate(92 352)">
+      <g transform="translate(92 318)">
         {!done && [0, 1].map((k) => <motion.circle key={k} r="26" fill="none" stroke="#CE7A5B" strokeWidth="2" initial={{ scale: 0.8, opacity: 0.8 }} animate={{ scale: 2.1, opacity: 0 }} transition={{ duration: 2.2, repeat: Infinity, delay: k * 1.1, ease: 'easeOut' }} />)}
         <circle r="26" fill={done ? '#1f7a54' : '#fff'} />
         <text textAnchor="middle" dy="6" fontSize="17" fontWeight="700" fill={done ? '#fff' : '#1c252c'} fontFamily="inherit">{table}</text>
