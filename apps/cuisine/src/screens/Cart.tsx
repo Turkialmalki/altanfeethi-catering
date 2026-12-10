@@ -66,7 +66,7 @@ export default function Cart({ open, onClose, code, token, state, items, vat, pe
               <div className="text-[13px] text-ink-500">{total > 0 ? t('amount_due') : t('your_order')}</div>
               <div className="mt-0.5 flex items-end justify-between gap-3">
                 <div className="text-[34px] font-bold leading-none">{total > 0 ? <Money v={total} /> : <span className="text-copper-700">{t('complimentary')}</span>}</div>
-                <div className="pb-1 text-[13px] text-ink-500 num">{n} {t('items')}</div>
+                <div className="pb-1 text-[13px] text-ink-500 num">{n === 1 ? t('one_item') : `${n} ${t('items')}`}</div>
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-ink-100 pt-3.5 text-[13px]">
                 <span className="text-ink-500">{t('payment_method')}</span>
@@ -144,7 +144,7 @@ function PaySheet({ pay, code, onClose }: { pay: { widget: string; payment_id: s
   const [ready, setReady] = useState(false)
   useEffect(() => {
     ;(window as any).wpwlOptions = {
-      locale: lang, style: 'card', brandDetection: true, showCVVHint: true, paymentTarget: '_top',
+      locale: lang, style: 'plain', iframeStyles: { 'card-number-placeholder': { color: '#8a949b', 'font-size': '15px' }, 'cvv-placeholder': { color: '#8a949b', 'font-size': '15px' } }, brandDetection: true, showCVVHint: true, paymentTarget: '_top',
       labels: lang === 'ar' ? { cardHolder: 'اسم حامل البطاقة', submit: `ادفع ${pay.total} ر.س` } : { submit: `Pay ${pay.total} SAR` },
       onReady: () => setReady(true),
     }
@@ -162,7 +162,7 @@ function PaySheet({ pay, code, onClose }: { pay: { widget: string; payment_id: s
         </div>
         {pay.test && <div className="mt-3 flex items-center gap-2 rounded-2xl bg-ink-50 px-3.5 py-3 text-[12px] text-ink-600" dir="ltr"><CreditCard className="size-4 shrink-0" />{t('test_card')}</div>}
         {!ready && <div className="skel mt-4 h-72 rounded-[22px]" />}
-        <div className={cx('mt-4 rounded-[22px] bg-white p-3 hair', !ready && 'hidden')} dir="ltr">
+        <div className={cx('hp mt-5', !ready && 'hidden')} dir="ltr">
           <form action={back} className="paymentWidgets" data-brands="VISA MASTER" />
         </div>
       </div>

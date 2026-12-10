@@ -68,3 +68,17 @@ input, textarea, button { font: inherit; }
 .skel { background: linear-gradient(90deg, #eef0f2 0px, #f7f8f9 120px, #eef0f2 240px); background-size: 800px 100%; animation: shimmer 1.2s linear infinite; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; } }
 .pass-tear.light { border-top-color: var(--color-ink-200); }
+
+/* HyperPay COPYandPAY form, restyled to match the app (the widget renders these classes). */
+.hp .wpwl-form { max-width: none; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; font-family: var(--font-sans); }
+.hp .wpwl-group { margin-bottom: 14px; }
+.hp .wpwl-label { font-size: 13px; color: var(--color-ink-500); padding-bottom: 6px; }
+.hp .wpwl-control, .hp .wpwl-control-iframe { height: 50px; border: 0; border-radius: 14px; background: var(--color-ink-50); padding: 0 14px; font-size: 15px; color: var(--color-ink-900); box-shadow: none; }
+.hp .wpwl-control:focus, .hp .wpwl-control-iframe.wpwl-has-focus { outline: 2px solid var(--color-ink-900); }
+.hp .wpwl-has-error { outline: 2px solid var(--color-bad) !important; }
+.hp .wpwl-hint { color: var(--color-bad); font-size: 12px; }
+.hp .wpwl-group-submit { margin-top: 8px; }
+.hp .wpwl-button-pay { width: 100%; height: 56px; float: none; margin: 0; border: 0; border-radius: 9999px; background: var(--color-ink-900); color: #fff; font-size: 16px; font-weight: 600; font-family: var(--font-sans); }
+.hp .wpwl-button-pay:hover, .hp .wpwl-button-pay:focus { background: var(--color-ink-800); }
+.hp .wpwl-brand-card { display: none; }
+.hp .wpwl-wrapper-brand { width: 100%; }

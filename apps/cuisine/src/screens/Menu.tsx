@@ -50,13 +50,14 @@ export default function Menu({ token, state, menu, people, lines, table, openIte
     catch (e) { toast.error(t(`e_${errCode(e)}`)) } finally { setCalling(false) }
   }
   const hour = new Date().getHours()
+  useEffect(() => { if (!active && cats[0]) setActive(cats[0].id) }, [cats.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="min-h-dvh bg-white pb-36">
       {/* top bar */}
-      <div className="bar-blur sticky top-0 z-30 safe-t">
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl safe-t">
         <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
-          <Logo className="h-10 w-auto" />
+          <Logo className="h-12 w-auto" />
           <div className="flex items-center gap-2">
             <TableChip label={table} />
             <button onClick={openProfile} className="press flex -space-x-2.5 rtl:space-x-reverse" aria-label={t('profile')}>
@@ -69,7 +70,7 @@ export default function Menu({ token, state, menu, people, lines, table, openIte
       <div className="mx-auto max-w-lg">
         {/* greeting + search */}
         <div className="px-5 pt-3">
-          <h1 className="text-[28px] font-bold leading-tight">{t(hour < 12 ? 'morning' : 'evening')}، {state.me.first_name}</h1>
+          <h1 className="text-[28px] font-bold leading-tight">{t(hour >= 4 && hour < 12 ? 'morning' : 'evening')}، {state.me.first_name}</h1>
           <p className="mt-1 text-[14px] text-ink-500">{pick(state.lounge, 'name')}</p>
           <label className="mt-4 flex h-12 items-center gap-2.5 rounded-2xl bg-ink-50 px-4 focus-within:ring-2 focus-within:ring-ink-900">
             <Search className="size-[18px] text-ink-400" />
@@ -93,7 +94,7 @@ export default function Menu({ token, state, menu, people, lines, table, openIte
         )}
 
         {/* category tabs */}
-        <nav className="bar-blur sticky top-[calc(max(env(safe-area-inset-top),10px)+56px)] z-20 mt-4 border-b border-ink-100">
+        <nav className="sticky top-[calc(max(env(safe-area-inset-top),10px)+56px)] z-20 mt-4 border-b border-ink-100 bg-white">
           <div ref={tabs} className="no-scrollbar flex gap-6 overflow-x-auto px-5">
             {cats.map((c) => (
               <button key={c.id} data-c={c.id} onClick={() => { haptic(); refs.current[c.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}

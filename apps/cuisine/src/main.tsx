@@ -16,7 +16,7 @@ function App() {
   useEffect(() => { const s = document.getElementById('splash'); if (s) { s.classList.add('gone'); setTimeout(() => s.remove(), 600) } }, [])
   return (
     <>
-      <Toaster position="top-center" dir={lang === 'ar' ? 'rtl' : 'ltr'} toastOptions={{ style: { borderRadius: 18, fontFamily: 'inherit' } }} />
+      <Toaster position="top-center" offset={74} dir={lang === 'ar' ? 'rtl' : 'ltr'} toastOptions={{ style: { borderRadius: 18, fontFamily: 'inherit', background: '#1C252C', color: '#fff', border: 0 } }} />
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Home />} />
