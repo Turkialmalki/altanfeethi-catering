@@ -22,7 +22,7 @@ export default function InvoicePrint() {
       <div className="no-print mx-auto mb-4 flex max-w-3xl justify-end gap-2 px-4"><Button icon={<Printer className="size-4" />} onClick={() => window.print()}>{t('print')}</Button></div>
       <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-pop)] print:rounded-none print:shadow-none">
         <div className="hero-dark flex items-center justify-between px-8 py-6 text-white print:[print-color-adjust:exact]">
-          <img src="/brand/logo-light.svg" className="h-14" alt="" />
+          <img src="/brand/cuisine-ar-light.png" className="h-14" alt="" />
           <div className="text-end">
             <div className="text-xl font-semibold">فاتورة ضريبية مبسطة</div>
             <div className="text-sm text-white/60">Simplified Tax Invoice</div>

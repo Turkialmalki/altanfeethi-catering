@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
-import { Inbox, PlusCircle, ListChecks, ShoppingBag, Trash2, Send, CloudOff, RefreshCw, CheckCheck, Receipt, Hand, Footprints, CheckCircle2, ScanLine, KeyRound, ShieldCheck, Crown, Clock, UserRound, ChefHat, BellRing, MapPin, Camera, ShieldOff, Timer, Hourglass, Utensils } from 'lucide-react'
+import { Inbox, PlusCircle, ListChecks, ShoppingBag, Trash2, Send, CloudOff, RefreshCw, CheckCheck, Receipt, Hand, Footprints, CheckCircle2, ScanLine, KeyRound, ShieldCheck, Crown, Clock, UserRound, ChefHat, BellRing, MapPin, Camera, ShieldOff, Timer, Hourglass, Utensils, Coffee, CreditCard, Search, Heart, AlertTriangle, ListOrdered, Zap, Users, Banknote } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useAuth } from '../../lib/auth'
@@ -17,7 +17,10 @@ import { bell } from '../../lib/sound'
 
 type Tab = 'inbox' | 'new' | 'cart' | 'mine'
 type Shift = { on_shift: boolean; shift: { starts_at: string; ends_at: string } | null; next: { starts_at: string; ends_at: string } | null; zones: { id: string; name_ar: string; name_en: string; lounge_ar: string; lounge_en: string; tables: { id: string; label: string; seats: number; code: string }[] | null }[] }
-type Guest = { client_id: string | null; name: string; fr_number: string; tier: string | null; member: boolean; method: 'qr' | 'fr' | 'bypass' }
+type Guest = { client_id: string | null; name: string; fr_number: string; tier: string | null; member: boolean; method: 'qr' | 'fr' | 'bypass' | 'lookup'; brief?: Brief | null }
+type Brief = { membership_type: string; serving_order: 'sequential' | 'asap'; allergies: string[]; favourites: { menu_item_id: string; name_ar: string; name_en: string; times: number; saved?: boolean }[]; companions: { id: string; name: string; relation: string | null }[] }
+/** What one portion costs this guest before VAT: complimentary unless the item is paid for their membership type. */
+const chargeFor = (it: any, mt: string | undefined) => (it?.is_paid && it.paid_price && ((it.paid_for || []).includes('all') || (it.paid_for || []).includes(mt || 'guest')) ? Number(it.paid_price) : 0)
 
 /** Waiter device: inbox of new orders and waiter calls for my zones during my shift, then take orders at the table after verifying the guest. */
 export default function WaiterApp() {
@@ -30,11 +33,15 @@ export default function WaiterApp() {
   const [guest, setGuest] = useState<Guest | null>(null)
   const [verifyFor, setVerifyFor] = useState<{ id: string; label: string; zone: string } | null>(null)
   const [orderNotes, setOrderNotes] = useState('')
+  const [serving, setServing] = useState<'sequential' | 'asap'>('sequential')
+  const [payFor, setPayFor] = useState<any>(null)
   const [sending, setSending] = useState(false)
   const [pending, setPending] = useState<QueuedOrder[]>(queue.list())
   const shift = useQuery<Shift>(() => supabase.rpc('my_shift'))
   const zoneIds = (shift.data?.zones || []).map((z) => z.id)
   const inbox = useInbox(zoneIds, profile!.id)
+  const welcome = useQuery<any[]>(() => supabase.from('table_welcome').select('table_id, served_count').eq('day', new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' })))
+  useRealtime(['table_welcome'], () => welcome.refetch(), 'waiter-welcome')
 
   useEffect(() => {
     const h = () => setPending(queue.list())
@@ -43,19 +50,21 @@ export default function WaiterApp() {
   }, [])
   useEffect(() => { if (online) queue.flush().then((n) => n && toast.success(`${t('synced')} (${n})`)) }, [online]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const total = cart.reduce((s, l) => s + lineTotal(l), 0)
+  const mt = guest?.brief?.membership_type || 'guest'
+  const total = cart.reduce((s, l) => s + chargeFor(l.item, mt) * l.qty, 0)
+  void lineTotal
   const count = cart.reduce((s, l) => s + l.qty, 0)
 
   const send = async () => {
     if (!cart.length || !table || !guest) return
     const payload = {
-      client_ref: uid(), table_id: table.id, client_id: guest.client_id, verified_by: guest.method, guest_name: guest.method === 'bypass' ? guest.name : undefined, guests: 1, order_type: 'dine_in', notes: orderNotes || null,
+      client_ref: uid(), table_id: table.id, client_id: guest.client_id, verified_by: guest.method, guest_name: guest.method === 'bypass' ? guest.name : undefined, guests: 1, order_type: 'dine_in', notes: orderNotes || null, serving_order: serving,
       items: cart.map((l) => ({ menu_item_id: l.item.id, qty: l.qty, modifier_ids: l.mods.map((m) => m.id), notes: l.notes || null })),
     }
     setSending(true)
     const reset = () => { setCart([]); setOrderNotes(''); setGuest(null); setTable(null); setTab('mine'); haptic(30) }
     if (!navigator.onLine) { queue.add({ client_ref: payload.client_ref, payload, created_at: new Date().toISOString() }); toast.warning(t('pending_sync')); reset(); setSending(false); return }
-    const { error } = await supabase.rpc('place_order', { p: payload })
+    const { data: placed, error } = await supabase.rpc('place_order', { p: payload })
     setSending(false)
     if (error) {
       if (/fetch|network/i.test(error.message)) { queue.add({ client_ref: payload.client_ref, payload, created_at: new Date().toISOString() }); toast.warning(t('pending_sync')); reset() }
@@ -63,7 +72,16 @@ export default function WaiterApp() {
       return
     }
     toast.success(t('order_sent')); reset()
+    // a paid item in the order: take the payment on this screen
+    if (Number((placed as any)?.total_due) > 0) setPayFor(placed)
   }
+
+  // HyperPay sends the waiter back here after the card form
+  useEffect(() => {
+    const u = new URL(location.href); const pid = u.searchParams.get('paid'); if (!pid) return
+    u.searchParams.delete('paid'); history.replaceState(null, '', u.pathname + u.search)
+    payStatus(pid).then((s) => s === 'paid' ? toast.success(t('payment_received')) : toast.error(t('payment_failed')))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sh = shift.data
   const banner = (
@@ -97,10 +115,11 @@ export default function WaiterApp() {
           <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 truncate text-[15px] font-semibold">{guest.name}{guest.tier && <Crown className="size-3.5 text-copper-500" />}</div><div className="truncate text-[12px] text-ink-500">{table.zone}{guest.fr_number ? ` · ${guest.fr_number}` : ''}</div></div>
           {guest.method === 'bypass'
             ? <span className="inline-flex items-center gap-1 rounded-full bg-warning-100 px-2 py-1 text-[11px] font-medium text-warning-600"><ShieldOff className="size-3.5" />{t('bypass_short')}</span>
-            : <span className="inline-flex items-center gap-1 rounded-full bg-success-100 px-2 py-1 text-[11px] font-medium text-success-600"><ShieldCheck className="size-3.5" />{guest.method === 'qr' ? 'QR' : 'FR'}</span>}
+            : <span className="inline-flex items-center gap-1 rounded-full bg-success-100 px-2 py-1 text-[11px] font-medium text-success-600"><ShieldCheck className="size-3.5" />{guest.method === 'qr' ? 'QR' : guest.method === 'lookup' ? t('lookup_short') : 'FR'}</span>}
           <button onClick={() => { setGuest(null); setTable(null); setCart([]) }} className="text-[12px] text-copper-700">{t('change')}</button>
         </div>
       ) : undefined}>
+      {(tab === 'new' || tab === 'cart') && table && guest && <GuestStrip table={table} guest={guest} serving={serving} setServing={setServing} />}
       <IncomingCall inbox={inbox} />
       <ReadyPickup inbox={inbox} />
       {tab === 'inbox' && <PushBanner />}
@@ -115,10 +134,12 @@ export default function WaiterApp() {
               <div className="grid grid-cols-4 gap-2">
                 {(z.tables || []).map((tb) => {
                   const busy = inbox.tablesBusy.has(tb.id)
+                  const wc = welcome.data?.find((w: any) => w.table_id === tb.id)?.served_count || 0
                   return (
                     <button key={tb.id} onClick={() => setVerifyFor({ id: tb.id, label: tb.label, zone: pick(z, 'name') })} className="press relative flex aspect-square flex-col items-center justify-center rounded-2xl bg-white shadow-[0_1px_2px_rgb(0,0,0,.05)]">
                       <span className="text-[22px] font-bold">{tb.label}</span><span className="text-[11px] text-ink-400 num">{tb.seats} <UserRound className="inline size-3" /></span>
                       {busy && <span className="absolute end-2 top-2 size-2 rounded-full bg-copper-500" />}
+                      {wc > 0 && <span className="absolute start-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-blush-100 px-1.5 text-[10px] font-semibold text-copper-700 num"><Coffee className="size-2.5" />{wc}</span>}
                     </button>
                   )
                 })}
@@ -134,7 +155,7 @@ export default function WaiterApp() {
             <div className="fixed inset-x-0 bottom-28 z-20 mx-auto max-w-md px-4 sm:absolute">
               <button onClick={() => setTab('cart')} className="press anim-pop flex h-14 w-full items-center justify-between rounded-2xl bg-ink-900 px-5 text-white shadow-[var(--shadow-pop)]">
                 <span className="flex items-center gap-2"><span className="grid size-8 place-items-center rounded-full brand-gradient text-sm num">{count}</span>{t('view_cart')}</span>
-                <span className="font-semibold num">{money(total * 1.15, lang)}</span>
+                <span className="font-semibold num">{total ? money(total * 1.15, lang) : t('complimentary')}</span>
               </button>
             </div>
           )}
@@ -150,7 +171,7 @@ export default function WaiterApp() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-medium">{lang === 'ar' ? l.item.name_ar : l.item.name_en}</div>
                     {l.mods.length > 0 && <div className="truncate text-[12px] text-copper-700">+ {l.mods.map((m) => (lang === 'ar' ? m.name_ar : m.name_en)).join('، ')}</div>}
-                    <div className="text-[13px] font-semibold num">{money(lineTotal(l), lang)}</div>
+                    <div className="text-[13px] font-semibold num">{chargeFor(l.item, mt) ? money(chargeFor(l.item, mt) * l.qty, lang) : <span className="font-normal text-copper-700">{t('complimentary')}</span>}</div>
                   </div>
                   <QtyStepper qty={l.qty} onChange={(n) => setCart(n < 1 ? cart.filter((x) => x.key !== l.key) : cart.map((x) => x.key === l.key ? { ...x, qty: n } : x))} />
                   <button onClick={() => setCart(cart.filter((x) => x.key !== l.key))} className="text-ink-300"><Trash2 className="size-4" /></button>
@@ -159,9 +180,11 @@ export default function WaiterApp() {
             </div>
             <textarea value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)} rows={2} placeholder={t('notes_kitchen_ph')} className="w-full rounded-2xl bg-white p-3.5 text-[15px] outline-none" />
             <div className="ios-group text-[15px]">
-              <div className="flex justify-between px-4 py-3"><span className="text-ink-500">{t('subtotal')}</span><span className="num">{money(total, lang)}</span></div>
-              <div className="flex justify-between px-4 py-3"><span className="text-ink-500">{t('vat')}</span><span className="num">{money(total * 0.15, lang)}</span></div>
-              <div className="flex justify-between px-4 py-3 text-[17px] font-semibold"><span>{t('total')}</span><span className="num">{money(total * 1.15, lang)}</span></div>
+              {total === 0 ? <div className="flex justify-between px-4 py-3"><span className="text-ink-500">{t('total')}</span><span className="font-semibold text-copper-700">{t('complimentary')}</span></div> : <>
+                <div className="flex justify-between px-4 py-3"><span className="text-ink-500">{t('paid_items')}</span><span className="num">{money(total, lang)}</span></div>
+                <div className="flex justify-between px-4 py-3"><span className="text-ink-500">{t('vat')}</span><span className="num">{money(total * 0.15, lang)}</span></div>
+                <div className="flex justify-between px-4 py-3 text-[17px] font-semibold"><span>{t('to_collect')}</span><span className="num">{money(total * 1.15, lang)}</span></div>
+              </>}
             </div>
             {!guest && <div className="rounded-2xl bg-warning-100 p-3 text-[14px] text-warning-600">{t('verify_before_order')}</div>}
             <Cta onClick={send} loading={sending} disabled={!guest || !table} icon={<Send className="size-5 flip-rtl" />}>{t('send_kitchen')}</Cta>
@@ -170,7 +193,13 @@ export default function WaiterApp() {
       )}
 
       {tab === 'mine' && <MyOrders pending={pending} />}
-      <VerifyGuest table={verifyFor} onClose={() => setVerifyFor(null)} onVerified={(g) => { setTable(verifyFor); setGuest(g); setVerifyFor(null); setTab('new'); haptic(30) }} />
+      <VerifyGuest table={verifyFor} onClose={() => setVerifyFor(null)} onVerified={async (g) => {
+        // load the guest's preferences (favourites, serving order, allergies) for the order screen
+        if (g.client_id && !g.brief) { const { data } = await supabase.rpc('guest_brief', { p_client: g.client_id }); g = { ...g, brief: data as Brief } }
+        setServing(g.brief?.serving_order || 'sequential')
+        setTable(verifyFor); setGuest(g); setVerifyFor(null); setTab('new'); haptic(30)
+      }} />
+      <WaiterPay order={payFor} onClose={() => setPayFor(null)} />
     </MobileShell>
   )
 }
@@ -182,7 +211,7 @@ function useInbox(zoneIds: string[], me: string) {
   const key = zoneIds.join(',')
   const calls = useQuery<any[]>(() => zoneIds.length ? supabase.from('waiter_requests').select('id, number, status, created_at, accepted_by, accepted_at, reminded_at, accept_late, zone_id, table_id, routed_to, dining_tables(label), zones(name_ar, name_en), clients(name)')
     .in('zone_id', zoneIds).in('status', ['requested', 'accepted', 'on_the_way']).order('created_at') : Promise.resolve({ data: [], error: null }) as any, [key])
-  const orders = useQuery<any[]>(() => zoneIds.length ? supabase.from('orders').select('id, number, status, created_at, ready_at, assigned_to, table_id, table_label, source, total, guest_verified_by, zones(name_ar, name_en), clients(name), order_items(qty, status, name_ar, name_en)')
+  const orders = useQuery<any[]>(() => zoneIds.length ? supabase.from('orders').select('id, number, status, created_at, ready_at, assigned_to, table_id, table_label, source, total, guest_verified_by, serving_order, zones(name_ar, name_en), clients(name), order_items(qty, status, name_ar, name_en)')
     .in('zone_id', zoneIds).not('status', 'in', '(served,completed,cancelled)').order('created_at') : Promise.resolve({ data: [], error: null }) as any, [key])
   useRealtime(['waiter_requests', 'orders', 'order_items'], () => { calls.refetch(); orders.refetch() }, 'inbox')
   const myCalls = (calls.data || []).filter((c) => c.status === 'requested' || c.accepted_by === me)
@@ -230,7 +259,7 @@ function InboxView({ inbox, onShift }: { inbox: ReturnType<typeof useInbox>; onS
             <div className="flex items-center gap-3 p-4">
               <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-ink-900 text-[20px] font-bold text-white">{o.table_label}</span>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-[16px] font-semibold"><ChefHat className="size-4 text-copper-600" />{t('food_order')} <span className="text-[13px] font-normal text-ink-400 num">{o.number}</span>{o.guest_verified_by === 'bypass' && <ShieldOff className="size-3.5 text-warning-600" />}</div>
+                <div className="flex items-center gap-1.5 text-[16px] font-semibold"><ChefHat className="size-4 text-copper-600" />{t('food_order')} <span className="text-[13px] font-normal text-ink-400 num">{o.number}</span><ServingBadge v={o.serving_order} small />{o.guest_verified_by === 'bypass' && <ShieldOff className="size-3.5 text-warning-600" />}</div>
                 <div className="truncate text-[13px] text-ink-500">{o.clients?.name} · {pick(o.zones, 'name').split('—')[0]} · {items} {t('items')}</div>
               </div>
               <span className={cx('rounded-full px-2.5 py-1 text-[12px] font-semibold', o.status === 'ready' ? 'bg-success-100 text-success-600' : o.status === 'pending' ? 'bg-warning-100 text-warning-600' : 'bg-blush-100 text-copper-700')}>{t(`gst_${o.status}`)}</span>
@@ -254,7 +283,7 @@ function InboxView({ inbox, onShift }: { inbox: ReturnType<typeof useInbox>; onS
 /** Scan the membership QR or enter the FR number; ordering stays blocked until it succeeds. */
 function VerifyGuest({ table, onClose, onVerified }: { table: { id: string; label: string; zone: string } | null; onClose: () => void; onVerified: (g: Guest) => void }) {
   const { t } = useI18n()
-  const [mode, setMode] = useState<'qr' | 'fr' | 'bypass'>('qr')
+  const [mode, setMode] = useState<'qr' | 'fr' | 'find' | 'bypass'>('qr')
   const [bypassName, setBypassName] = useState('')
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
@@ -291,8 +320,10 @@ function VerifyGuest({ table, onClose, onVerified }: { table: { id: string; labe
   }
   return (
     <Sheet open={!!table} onClose={onClose} title={`${t('verify_guest')} · ${t('table')} ${table?.label || ''}`}>
-      <Segmented value={mode} onChange={(m) => { setMode(m); setErr(''); setValue('') }} items={[{ value: 'qr', label: <span className="inline-flex items-center gap-1.5"><ScanLine className="size-4" />{t('membership_qr')}</span> }, { value: 'fr', label: <span className="inline-flex items-center gap-1.5"><KeyRound className="size-4" />{t('membership_id')}</span> }, { value: 'bypass', label: <span className="inline-flex items-center gap-1.5"><ShieldOff className="size-4" />{t('bypass_short')}</span> }]} />
-      {mode === 'bypass' ? (
+      <Segmented value={mode} onChange={(m) => { setMode(m); setErr(''); setValue('') }} items={[{ value: 'qr', label: <span className="inline-flex items-center gap-1.5"><ScanLine className="size-4" />{t('membership_qr')}</span> }, { value: 'fr', label: <span className="inline-flex items-center gap-1.5"><KeyRound className="size-4" />{t('membership_id')}</span> }, { value: 'find', label: <span className="inline-flex items-center gap-1.5"><Search className="size-4" />{t('lookup_short')}</span> }, { value: 'bypass', label: <span className="inline-flex items-center gap-1.5"><ShieldOff className="size-4" />{t('bypass_short')}</span> }]} />
+      {mode === 'find' ? (
+        <GuestLookup table={table} onVerified={onVerified} />
+      ) : mode === 'bypass' ? (
         <div className="mt-4 space-y-3">
           <div className="flex gap-3 rounded-2xl bg-warning-100 p-3.5 text-[13px] leading-relaxed text-warning-600"><ShieldOff className="mt-0.5 size-5 shrink-0" /><span>{t('bypass_warning')}</span></div>
           <input value={bypassName} onChange={(e) => setBypassName(e.target.value)} placeholder={t('guest_name_optional')} className="h-12 w-full rounded-xl bg-white px-4 text-[15px] outline-none" />
@@ -326,7 +357,8 @@ function MyOrders({ pending }: { pending: QueuedOrder[] }) {
   const { profile } = useAuth()
   useNow(20000)
   const [invoiceFor, setInvoiceFor] = useState<any>(null)
-  const q = useQuery<any[]>(() => supabase.from('orders').select('id, number, status, table_label, total, created_at, lounge_id, clients(name), order_items(id, name_ar, name_en, qty, status)')
+  const [payFor, setPayFor] = useState<any>(null)
+  const q = useQuery<any[]>(() => supabase.from('orders').select('id, number, status, table_label, total, total_due, payment_status, serving_order, created_at, lounge_id, clients(name), order_items(id, name_ar, name_en, qty, status)')
     .or(`assigned_to.eq.${profile!.id},waiter_id.eq.${profile!.id}`).in('status', ['pending', 'confirmed', 'preparing', 'ready', 'served']).order('created_at', { ascending: false }).limit(30))
   useRealtime(['orders', 'order_items'], () => q.refetch(), 'waiter-mine')
   const call = async (fn: string, args: any) => { const { error } = await supabase.rpc(fn, args); if (error) toast.error(t(errKey(error))); else { haptic(); q.refetch() } }
@@ -350,7 +382,11 @@ function MyOrders({ pending }: { pending: QueuedOrder[] }) {
           </div>
           <div className="space-y-1 px-4 text-[14px]">{o.order_items.map((i: any) => <div key={i.id} className="flex justify-between"><span><span className="text-ink-400 num">{i.qty}×</span> {lang === 'ar' ? i.name_ar : i.name_en}</span><span className={cx('size-2 self-center rounded-full', i.status === 'ready' ? 'bg-success-600' : i.status === 'preparing' ? 'bg-warning-600 animate-pulse' : i.status === 'served' ? 'bg-ink-300' : 'bg-info-600')} /></div>)}</div>
           <div className="mt-3 flex items-center gap-2 border-t hairline p-3">
-            <span className="me-auto ps-1 font-semibold num">{money(o.total, lang)}</span>
+            <span className="me-auto ps-1 text-[13px]">
+              {o.lounge_id ? <ServingBadge v={o.serving_order} /> : <span className="font-semibold num">{money(o.total, lang)}</span>}
+              {o.payment_status === 'paid' && <span className="ms-2 rounded-full bg-success-100 px-2 py-0.5 text-[11px] font-semibold text-success-600">{t('paid')} · {money(o.total_due, lang)}</span>}
+            </span>
+            {o.payment_status === 'pending' && <Button size="sm" variant="dark" icon={<CreditCard className="size-4" />} onClick={() => setPayFor(o)}>{t('collect')} {money(o.total_due, lang)}</Button>}
             {o.status === 'ready' && <Button size="sm" variant="success" icon={<CheckCheck className="size-4" />} onClick={() => call('set_order_status', { p_order: o.id, p_status: 'served' })}>{t('mark_delivered')}</Button>}
             {o.status === 'served' && !o.lounge_id && <Button size="sm" variant="dark" icon={<Receipt className="size-4" />} onClick={() => setInvoiceFor(o)}>{t('create_invoice')}</Button>}
           </div>
@@ -358,6 +394,7 @@ function MyOrders({ pending }: { pending: QueuedOrder[] }) {
       ))}
       {q.data?.length === 0 && pending.length === 0 && <div className="py-12 text-center text-[14px] text-ink-400">{t('empty')}</div>}
       <CheckoutModal order={invoiceFor} onClose={() => { setInvoiceFor(null); q.refetch() }} />
+      <WaiterPay order={payFor} onClose={() => { setPayFor(null); q.refetch() }} />
     </div>
   )
 }
@@ -583,6 +620,7 @@ function ReadyPickup({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
         <div className="mt-1 text-[13px] uppercase tracking-[.2em] text-white/50">{t('table')}</div>
         <div className="text-[84px] font-bold leading-none tracking-tight">{order.table_label}</div>
         <div className="mt-2 text-[16px] font-semibold">{order.clients?.name || t('guest')} · <span className="num text-white/60">{order.number}</span></div>
+        <div className="mt-2"><ServingBadge v={order.serving_order} dark /></div>
         <div className="mt-4 w-full max-w-sm space-y-1.5 rounded-2xl bg-white/8 p-3 text-start ring-1 ring-white/10">
           {order.order_items.filter((i: any) => i.status !== 'cancelled').map((i: any, k: number) => (
             <div key={k} className="flex items-center gap-2 text-[15px]"><span className="grid size-7 place-items-center rounded-lg bg-white/12 text-[13px] font-bold num">{i.qty}</span>{lang === 'ar' ? i.name_ar : i.name_en}</div>
@@ -598,5 +636,163 @@ function ReadyPickup({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
       </div>
     </div>,
     document.body,
+  )
+}
+
+/** FR + mobile, FR only, or mobile only (any country code). Not found by FR → ask for the mobile; not found by mobile → ask for FR. */
+function GuestLookup({ table, onVerified }: { table: { id: string; label: string; zone: string } | null; onVerified: (g: Guest) => void }) {
+  const { t } = useI18n()
+  const [fr, setFr] = useState('')
+  const [phone, setPhone] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [hint, setHint] = useState<'' | 'need_phone' | 'need_fr' | 'not_found' | 'not_checked_in'>('')
+  const [found, setFound] = useState<any[]>([])
+  const frRef = useRef<HTMLInputElement>(null), phRef = useRef<HTMLInputElement>(null)
+  const go = async () => {
+    if (!table) return
+    setBusy(true); setHint(''); setFound([])
+    const { data, error } = await supabase.rpc('find_guest', { p_table: table.id, p_fr: fr.trim() || null, p_phone: phone.trim() || null })
+    setBusy(false)
+    if (error) return toast.error(t(errKey(error)))
+    const r = data as any
+    if (r.status === 'found') { setFound(r.guests); if (r.guests.length === 1) pick(r.guests[0]); return }
+    haptic(60); setHint(r.status)
+    if (r.status === 'need_phone') setTimeout(() => phRef.current?.focus(), 50)
+    if (r.status === 'need_fr') setTimeout(() => frRef.current?.focus(), 50)
+  }
+  const pick = (g: any) => onVerified({ client_id: g.client_id, name: g.name, fr_number: g.fr_number || '', tier: g.tier, member: g.member, method: 'lookup', brief: g })
+  return (
+    <div className="mt-4 space-y-3">
+      <div dir="ltr" className={cx('flex h-14 items-center gap-2 rounded-2xl bg-white px-4', hint === 'need_fr' && 'ring-2 ring-copper-500')}>
+        <span className="text-[17px] font-semibold text-ink-400">FR-</span>
+        <input ref={frRef} inputMode="numeric" value={fr.replace(/^FR-/i, '')} onChange={(e) => setFr(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && go()} placeholder="100245" className="h-full flex-1 bg-transparent text-[19px] font-semibold tracking-wider outline-none num" />
+      </div>
+      <div dir="ltr" className={cx('flex h-14 items-center gap-2 rounded-2xl bg-white px-4', hint === 'need_phone' && 'ring-2 ring-copper-500')}>
+        <span className="text-[15px] text-ink-400">📱</span>
+        <input ref={phRef} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} placeholder="+966 5X XXX XXXX" className="h-full flex-1 bg-transparent text-[17px] outline-none num" />
+      </div>
+      {hint && <div className="a-pop flex gap-2 rounded-2xl bg-warning-100 p-3 text-[13px] font-medium text-warning-600"><AlertTriangle className="size-4 shrink-0" />{t(`lookup_${hint}`)}</div>}
+      <Cta onClick={go} loading={busy} disabled={!fr.trim() && phone.replace(/\D/g, '').length < 9} icon={<Search className="size-5" />}>{t('lookup_find')}</Cta>
+      {found.length > 1 && (
+        <div className="ios-group">
+          {found.map((g) => (
+            <button key={g.client_id} onClick={() => pick(g)} className="press flex w-full items-center gap-3 px-4 py-3 text-start">
+              <span className="grid size-10 place-items-center rounded-full bg-blush-100 font-bold text-copper-700">{g.name.slice(0, 1)}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{g.name}</span><span className="block text-[12px] text-ink-500 num">{g.fr_number || g.phone}</span></span>
+              <MemberChip mt={g.membership_type} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MemberChip({ mt }: { mt?: string }) {
+  if (!mt || mt === 'guest') return null
+  return <span className="inline-flex items-center gap-1 rounded-full bg-ink-900 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-copper-300"><Crown className="size-3" />{mt === 'royal' ? 'Royal' : mt.toUpperCase()}</span>
+}
+
+/** Serving order: sequential (starters → mains → sweets) or first prepared, first served. */
+export function ServingBadge({ v, small, dark }: { v?: string; small?: boolean; dark?: boolean }) {
+  const { t } = useI18n()
+  if (!v) return null
+  const seq = v !== 'asap'
+  return <span className={cx('inline-flex items-center gap-1 rounded-full font-medium', small ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]', dark ? 'bg-white/12 text-white' : seq ? 'bg-blush-100 text-copper-800' : 'bg-info-100 text-info-600')}>
+    {seq ? <ListOrdered className="size-3" /> : <Zap className="size-3" />}{t(seq ? 'serve_sequential' : 'serve_asap')}
+  </span>
+}
+
+/** Under the guest header: welcome dishes for the table, serving order, favourites, allergies, companions. */
+function GuestStrip({ table, guest, serving, setServing }: { table: { id: string }; guest: Guest; serving: 'sequential' | 'asap'; setServing: (v: 'sequential' | 'asap') => void }) {
+  const { t, lang } = useI18n()
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' })
+  const w = useQuery<any>(() => supabase.from('table_welcome').select('served_count, last_served_at').eq('table_id', table.id).eq('day', day).maybeSingle() as any, [table.id])
+  useRealtime(['table_welcome'], () => w.refetch(), `welcome-${table.id}`)
+  const [busy, setBusy] = useState(false)
+  const n = w.data?.served_count || 0
+  const bump = async (d: number) => { setBusy(true); const { error } = await supabase.rpc('welcome_served', { p_table: table.id, p_delta: d }); setBusy(false); if (error) toast.error(t(errKey(error))); else { haptic(25); w.refetch() } }
+  const b = guest.brief
+  return (
+    <div className="space-y-2.5 px-4 pb-2">
+      <div className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgb(0,0,0,.05)]">
+        <span className="grid size-10 place-items-center rounded-xl bg-blush-100 text-copper-700"><Coffee className="size-5" /></span>
+        <div className="min-w-0 flex-1"><div className="text-[14px] font-semibold">{t('welcome_dishes')}</div><div className="text-[12px] text-ink-500">{n ? `${t('served_times')} ${n} · ${fmtTime(w.data.last_served_at, lang)}` : t('welcome_not_yet')}</div></div>
+        {n > 0 && <button disabled={busy} onClick={() => bump(-1)} className="press grid size-9 place-items-center rounded-full bg-black/[.05] text-[18px]">−</button>}
+        <span className="w-6 text-center text-[20px] font-bold num">{n}</span>
+        <button disabled={busy} onClick={() => bump(1)} className="press grid size-9 place-items-center rounded-full brand-gradient text-[18px] font-bold text-white">+</button>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {(['sequential', 'asap'] as const).map((k) => (
+          <button key={k} onClick={() => setServing(k)} className={cx('press flex items-center gap-2 rounded-2xl p-2.5 text-start text-[13px] font-semibold ring-2', serving === k ? 'bg-white ring-copper-500' : 'bg-white/60 ring-transparent')}>
+            {k === 'sequential' ? <ListOrdered className="size-4 text-copper-600" /> : <Zap className="size-4 text-copper-600" />}{t(k === 'sequential' ? 'serve_sequential' : 'serve_asap')}
+            {b?.serving_order === k && <span className="ms-auto rounded-full bg-blush-100 px-1.5 text-[10px] text-copper-700">{t('guest_pref')}</span>}
+          </button>
+        ))}
+      </div>
+      {b && (b.favourites.length > 0 || b.allergies.length > 0 || b.companions.length > 0) && (
+        <div className="space-y-2 rounded-2xl bg-white p-3 text-[13px] shadow-[0_1px_2px_rgb(0,0,0,.05)]">
+          {b.favourites.length > 0 && <div className="flex flex-wrap items-center gap-1.5"><Heart className="size-4 text-copper-500" /><span className="font-semibold">{t('favourites')}:</span>{b.favourites.slice(0, 6).map((f) => <span key={f.menu_item_id} className="rounded-full bg-blush-50 px-2 py-0.5 text-copper-800">{lang === 'ar' ? f.name_ar : f.name_en}{f.times > 0 && <span className="opacity-60 num"> ×{f.times}</span>}</span>)}</div>}
+          {b.allergies.length > 0 && <div className="flex flex-wrap items-center gap-1.5 text-warning-600"><AlertTriangle className="size-4" /><span className="font-semibold">{t('allergies')}:</span>{b.allergies.map((a) => <span key={a} className="rounded-full bg-warning-100 px-2 py-0.5">{t(`allergen_${a}`)}</span>)}</div>}
+          {b.companions.length > 0 && <div className="flex flex-wrap items-center gap-1.5 text-ink-600"><Users className="size-4" /><span className="font-semibold">{t('companions')}:</span>{b.companions.map((c) => c.name.split(' ')[0]).join('، ')}</div>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Payment for paid items in a waiter order: HyperPay on this screen, or record a card-terminal / cash payment. */
+async function payStatus(pid: string) {
+  const { data } = await supabase.functions.invoke('pay', { body: { action: 'status', payment_id: pid } })
+  return (data as any)?.status as string
+}
+function WaiterPay({ order, onClose }: { order: any; onClose: () => void }) {
+  const { t, lang } = useI18n()
+  const [hp, setHp] = useState<{ widget: string; payment_id: string } | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  useEffect(() => { if (!order) setHp(null) }, [order])
+  useEffect(() => {
+    if (!hp) return
+    ;(window as any).wpwlOptions = { locale: lang, style: 'card', paymentTarget: '_top' }
+    const s = document.createElement('script'); s.src = hp.widget; s.async = true; document.body.appendChild(s)
+    return () => { try { (window as any).wpwl?.unload?.() } catch { /* ignore */ } s.remove(); document.querySelectorAll('script[src*="oppwa.com"]').forEach((x) => x.remove()) }
+  }, [hp?.widget]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!order) return null
+  const card = async () => {
+    setBusy('hp')
+    const { data, error } = await supabase.functions.invoke('pay', { body: { action: 'waiter_checkout', order_id: order.id } })
+    setBusy(null)
+    if (error || (data as any)?.error) return toast.error(t('payment_failed'))
+    setHp(data as any)
+  }
+  const record = async (m: 'card_terminal' | 'cash') => {
+    setBusy(m)
+    const { error } = await supabase.rpc('record_order_payment', { p_order: order.id, p_method: m })
+    setBusy(null)
+    if (error) return toast.error(t(errKey(error)))
+    haptic(40); toast.success(t('payment_received')); onClose()
+  }
+  return (
+    <Sheet open={!!order} onClose={onClose} title={`${t('collect_payment')} · ${order.number}`}>
+      <div className="revolut-hero rounded-[22px] p-5 text-white">
+        <div className="text-[13px] text-white/60">{t('table')} {order.table_label} · {t('incl_vat')}</div>
+        <div className="mt-1 text-[34px] font-bold num">{money(order.total_due, lang)}</div>
+      </div>
+      {hp ? (
+        <div className="mt-4">
+          <div className="mb-2 rounded-2xl bg-blush-100 px-3 py-2.5 text-[12px] text-copper-800" dir="ltr">Test card: 4200 0000 0000 0000 · any future date · 123</div>
+          <div className="rounded-2xl bg-white p-3" dir="ltr"><form action={`${location.origin}/app/waiter?paid=${hp.payment_id}`} className="paymentWidgets" data-brands="VISA MASTER" /></div>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-2.5">
+          <Cta onClick={card} loading={busy === 'hp'} icon={<CreditCard className="size-5" />}>{t('pay_hyperpay')}</Cta>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="dark" loading={busy === 'card_terminal'} onClick={() => record('card_terminal')} icon={<CreditCard className="size-4" />}>{t('pay_terminal')}</Button>
+            <Button variant="outline" loading={busy === 'cash'} onClick={() => record('cash')} icon={<Banknote className="size-4" />}>{t('pay_cash')}</Button>
+          </div>
+          <button onClick={onClose} className="w-full py-2 text-[14px] text-ink-500">{t('later')}</button>
+        </div>
+      )}
+    </Sheet>
   )
 }

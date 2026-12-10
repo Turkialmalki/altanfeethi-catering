@@ -30,3 +30,6 @@ export const initials = (name: string) => {
   if (/[؀-ۿ]/.test(w[0] || '')) return (w[0] || '').slice(0, 2)
   return ((w[0]?.[0] || '') + (w[1]?.[0] || '')).toUpperCase()
 }
+
+/** The guest app (ALTANFEETHI Cuisine) — table QR codes and shared links open here. */
+export const GUEST_APP: string = (import.meta.env.VITE_GUEST_APP_URL as string) || 'https://altanfeethi-cuisine.vercel.app'

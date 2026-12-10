@@ -33,7 +33,7 @@ export default function BeoPrint() {
             <h1 className="mt-1 text-3xl font-semibold">{ev.title}</h1>
             <div className="mt-1 text-ink-500 num">{ev.number} · {ev.clients?.name}</div>
           </div>
-          <img src="/brand/logo-dark.svg" className="h-16" alt="" />
+          <img src="/brand/cuisine-ar-dark.png" className="h-16" alt="" />
         </div>
         <div className="grid grid-cols-4 gap-3 text-sm">
           {[[t('starts_at'), `${fmtDateTime(ev.starts_at, lang)}`, hijri(ev.starts_at)], [t('guests'), ev.guests, ev.service_style], [t('venue'), ev.venues?.name || ev.venue_text || '—', ev.venues?.address], [t('package'), pick(ev.packages, 'name') || '—', ev.clients?.contact_person]].map(([a, b, c], i) => (

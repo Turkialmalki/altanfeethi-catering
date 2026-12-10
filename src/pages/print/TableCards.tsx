@@ -1,3 +1,4 @@
+import { GUEST_APP } from '../../lib/format'
 import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { ScanLine, UtensilsCrossed, ConciergeBell, Nfc, Printer } from 'lucide-react'
@@ -6,14 +7,14 @@ import { supabase } from '../../lib/supabase'
 type Row = { id: string; label: string; code: string; name_ar: string | null; name_en: string | null; zones: { name_ar: string; name_en: string; lounges: { name_ar: string; name_en: string } } }
 
 /** One table tent card: scan (or tap NFC) → menu → order → served. Bilingual, brand colours, emblem in the QR. */
-export function TableTent({ row, origin = window.location.origin }: { row: Pick<Row, 'label' | 'code'> & Partial<Row>; origin?: string }) {
+export function TableTent({ row, origin = GUEST_APP }: { row: Pick<Row, 'label' | 'code'> & Partial<Row>; origin?: string }) {
   const link = `${origin}/t/${row.code}`
   return (
     <div className="tent relative flex flex-col overflow-hidden rounded-[22px] bg-[#1C252C] text-white" style={{ width: '95mm', height: '135mm' }}>
       <div className="pointer-events-none absolute -end-16 -top-16 size-48 rounded-full border border-[#CE7A5B]/25" />
       <div className="pointer-events-none absolute -end-6 -top-6 size-28 rounded-full border border-[#CE7A5B]/20" />
       <div className="flex items-center justify-between px-5 pt-5">
-        <img src="/brand/logo-light.svg" alt="Altanfeethi" style={{ height: '11mm' }} />
+        <img src="/brand/cuisine-ar-light.png" alt="Altanfeethi" style={{ height: '11mm' }} />
         <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide">{row.zones ? row.zones.name_ar : ''}</span>
       </div>
       <div className="mt-4 px-5">

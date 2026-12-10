@@ -39,7 +39,7 @@ const BeoPrint = lazy(() => import('./pages/print/BeoPrint'))
 function Splash() {
   return (
     <div className="hero-dark grid h-full place-items-center">
-      <img src="/brand/emblem.svg" className="h-14 animate-pulse" alt="" />
+      <img src="/brand/emblem.png" className="h-14 animate-pulse" alt="" />
     </div>
   )
 }

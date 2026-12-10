@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { Plus, Trash2, Pencil, BookOpen, Layers, Coffee, CookingPot, Timer } from 'lucide-react'
+import { Plus, Trash2, Pencil, BookOpen, Layers, Coffee, CookingPot, Timer, Star, Wallet } from 'lucide-react'
 import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useAuth, isManager } from '../../lib/auth'
@@ -47,7 +47,7 @@ export default function MenuPage() {
               const c = costOf(i.id); const pct = Number(c?.food_cost_pct || 0)
               return (
                 <tr key={i.id} className="hover:bg-blush-50">
-                  <Td><div className="flex items-center gap-3"><DishTile item={i} className="size-11 shrink-0 rounded-xl" icon={cats.data?.find((x) => x.id === i.category_id)?.icon} /><div><div className="font-medium">{pick(i, 'name')}</div><div className="text-xs text-ink-500">{lang === 'ar' ? i.name_en : i.name_ar}</div></div></div></Td>
+                  <Td><div className="flex items-center gap-3"><DishTile item={i} className="size-11 shrink-0 rounded-xl" icon={cats.data?.find((x) => x.id === i.category_id)?.icon} /><div><div className="flex flex-wrap items-center gap-1.5 font-medium">{pick(i, 'name')}{i.focus && <Badge tone="copper"><Star className="me-1 inline size-3" />{t('focus_item')}</Badge>}{i.is_paid ? <Badge tone="dark"><Wallet className="me-1 inline size-3" />{money(i.paid_price, lang)} · {(i.paid_for || []).includes('all') ? t('mt_all') : (i.paid_for || []).map((m: string) => t(`mt_${m}`)).join('، ')}</Badge> : <Badge tone="success">{t('complimentary')}</Badge>}</div><div className="text-xs text-ink-500">{lang === 'ar' ? i.name_en : i.name_ar}</div></div></div></Td>
                   <Td>{(() => { const dv = cats.data?.find((x) => x.id === i.category_id)?.device || 'kitchen'; return <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Badge tone={dv === 'bar' ? 'dark' : 'copper'}>{dv === 'bar' ? <Coffee className="me-1 inline size-3" /> : <CookingPot className="me-1 inline size-3" />}{t(`device_${dv}`)}</Badge><Badge>{t(`station_${i.station}`)}</Badge></span> })()}</Td>
                   <Td className="num whitespace-nowrap"><span className="inline-flex items-center gap-1 text-ink-600"><Timer className="size-3.5 text-ink-400" />{i.prep_min_minutes ?? i.prep_minutes}–{i.prep_max_minutes ?? i.prep_minutes} {t('min_short')}</span></Td>
                   <Td className="font-medium num whitespace-nowrap">{money(i.price, lang)}</Td>
@@ -73,14 +73,15 @@ export default function MenuPage() {
 }
 
 function ItemForm({ item, cats, onClose, onSaved }: { item: any; cats: any[]; onClose: () => void; onSaved: () => void }) {
-  const { t, pick } = useI18n()
-  const [f, setF] = useState({ ...item, prep_min_minutes: item.prep_min_minutes ?? item.prep_minutes ?? 10, prep_max_minutes: item.prep_max_minutes ?? item.prep_minutes ?? 20, allergens: (item.allergens || []).join(', ') })
+  const { t, pick, lang } = useI18n()
+  const [f, setF] = useState({ ...item, prep_min_minutes: item.prep_min_minutes ?? item.prep_minutes ?? 10, prep_max_minutes: item.prep_max_minutes ?? item.prep_minutes ?? 20, allergens: (item.allergens || []).join(', '), is_paid: !!item.is_paid, paid_price: item.paid_price ?? '', paid_for: (item.paid_for || []) as string[], focus: !!item.focus })
   const [mods, setMods] = useState<any[]>(item.modifiers || [])
   const [busy, setBusy] = useState(false)
   const save = async () => {
     if (+f.prep_max_minutes < +f.prep_min_minutes) return toast.error(t('prep_range_invalid'))
+    if (f.is_paid && (!(+f.paid_price > 0) || !f.paid_for.length)) return toast.error(t('paid_item_invalid'))
     setBusy(true)
-    const row = { category_id: f.category_id, name_ar: f.name_ar, name_en: f.name_en, desc_ar: f.desc_ar, desc_en: f.desc_en, price: +f.price, station: f.station, prep_min_minutes: +f.prep_min_minutes || 1, prep_max_minutes: Math.max(+f.prep_max_minutes || 0, +f.prep_min_minutes || 1), available: f.available, featured: !!f.featured, image_url: f.image_url || null, calories: f.calories === '' || f.calories == null ? null : +f.calories, allergens: String(f.allergens || '').split(',').map((s: string) => s.trim()).filter(Boolean), tags: String(f.tags || '').split(',').map((s: string) => s.trim()).filter(Boolean) }
+    const row = { category_id: f.category_id, name_ar: f.name_ar, name_en: f.name_en, desc_ar: f.desc_ar, desc_en: f.desc_en, price: +f.price, station: f.station, prep_min_minutes: +f.prep_min_minutes || 1, prep_max_minutes: Math.max(+f.prep_max_minutes || 0, +f.prep_min_minutes || 1), available: f.available, featured: !!f.featured, image_url: f.image_url || null, calories: f.calories === '' || f.calories == null ? null : +f.calories, allergens: String(f.allergens || '').split(',').map((s: string) => s.trim()).filter(Boolean), tags: String(f.tags || '').split(',').map((s: string) => s.trim()).filter(Boolean), is_paid: !!f.is_paid, paid_price: f.is_paid ? +f.paid_price : null, paid_for: f.is_paid ? f.paid_for : [], focus: !!f.focus }
     const res = item.id ? await supabase.from('menu_items').update(row).eq('id', item.id).select().single() : await supabase.from('menu_items').insert(row).select().single()
     if (res.error) { setBusy(false); return toast.error(res.error.message) }
     const id = res.data.id
@@ -118,6 +119,29 @@ function ItemForm({ item, cats, onClose, onSaved }: { item: any; cats: any[]; on
         <div className="flex items-center gap-6 sm:col-span-2">
           <label className="flex items-center gap-2 text-sm"><Toggle checked={f.available} onChange={(v) => setF({ ...f, available: v })} />{t('available')}</label>
           <label className="flex items-center gap-2 text-sm"><Toggle checked={!!f.featured} onChange={(v) => setF({ ...f, featured: v })} />{t('featured')}</label>
+          <label className="flex items-center gap-2 text-sm"><Toggle checked={!!f.focus} onChange={(v) => setF({ ...f, focus: v })} /><Star className="size-4 text-copper-500" />{t('focus_item')}</label>
+        </div>
+        <div className="rounded-2xl border border-black/5 bg-blush-50 p-4 sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm font-semibold"><Toggle checked={f.is_paid} onChange={(v) => setF({ ...f, is_paid: v, paid_for: v && !f.paid_for.length ? ['guest'] : f.paid_for })} /><Wallet className="size-4 text-copper-600" />{t('is_paid')}</label>
+          <p className="mt-1 text-xs text-ink-500">{f.is_paid ? t('paid_item_hint') : t('free_item_hint')}</p>
+          {f.is_paid && <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr]">
+            <Field label={t('paid_price')}><Input type="number" min={0} step="0.5" value={f.paid_price} onChange={(e) => setF({ ...f, paid_price: e.target.value })} /></Field>
+            <Field label={t('paid_for')} hint={t('free_for_others')}>
+              <div className="flex flex-wrap gap-2">
+                {['all', 'guest', 'vip', 'gvip', 'royal'].map((m) => {
+                  const on = f.paid_for.includes(m) || (m !== 'all' && f.paid_for.includes('all'))
+                  const toggle = () => {
+                    if (m === 'all') return setF({ ...f, paid_for: f.paid_for.includes('all') ? [] : ['all'] })
+                    const base = f.paid_for.includes('all') ? ['guest', 'vip', 'gvip', 'royal'] : f.paid_for
+                    const next = on ? base.filter((x: string) => x !== m) : [...base, m]
+                    setF({ ...f, paid_for: next.length === 4 ? ['all'] : next })
+                  }
+                  return <button type="button" key={m} onClick={toggle} className={cx('h-9 rounded-full px-4 text-sm font-medium ring-1 transition', on ? 'brand-gradient text-white ring-transparent' : 'bg-white text-ink-700 ring-black/10')}>{t(`mt_${m}`)}</button>
+                })}
+              </div>
+            </Field>
+            {+f.paid_price > 0 && <div className="text-xs text-ink-500 sm:col-span-2 num">{t('guest_pays')}: {money(+f.paid_price * 1.15, lang)} ({t('incl_vat')})</div>}
+          </div>}
         </div>
       </div>
       <div className="mt-6">

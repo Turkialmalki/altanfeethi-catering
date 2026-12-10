@@ -6,7 +6,7 @@ import { supabase, errKey } from '../../lib/supabase'
 import { useI18n } from '../../lib/i18n'
 import { useAuth } from '../../lib/auth'
 import { useQuery, useRealtime } from '../../lib/hooks'
-import { fmtDateTime } from '../../lib/format'
+import { fmtDateTime , GUEST_APP } from '../../lib/format'
 import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, SkeletonRows, Toggle, cx } from '../../components/ui'
 
 type Terminal = { id: string; code: string; name_ar: string; name_en: string; active: boolean; crm_lounge_id: string | null }
@@ -151,7 +151,7 @@ function EditModal({ edit, onClose, onSaved }: { edit: { kind: 'terminal' | 'lou
 function TableModal({ table, zone, onClose, onChanged, onEdit }: { table: DTable | null; zone?: Zone; onClose: () => void; onChanged: (x: DTable) => void; onEdit: () => void }) {
   const { t, pick, lang } = useI18n()
   if (!table) return null
-  const link = `${window.location.origin}/t/${table.code}`
+  const link = `${GUEST_APP}/t/${table.code}`
   const reissue = async () => {
     const { data, error } = await supabase.rpc('issue_table_code', { p_table: table.id })
     if (error) return toast.error(t(errKey(error)))

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Volume2, VolumeX, Maximize, Clock, Undo2, Check, Play, X, ArrowRight, StickyNote, LayoutDashboard, CookingPot, Coffee, Hourglass, Timer, BellRing } from 'lucide-react'
+import { Volume2, VolumeX, Maximize, Clock, Undo2, Check, Play, X, ArrowRight, StickyNote, LayoutDashboard, CookingPot, Coffee, Hourglass, Timer, BellRing, ListOrdered, Zap } from 'lucide-react'
 import { supabase, errKey } from '../lib/supabase'
 import { useI18n } from '../lib/i18n'
 import { useAuth, isManager } from '../lib/auth'
@@ -10,8 +10,8 @@ import { minsSince, fmtTime, money } from '../lib/format'
 import { Emblem, LangToggle, NotificationsBell } from '../components/common'
 import { cx } from '../components/ui'
 
-type Item = { id: string; name_ar: string; name_en: string; qty: number; status: string; station: string; device: 'kitchen' | 'bar'; notes: string | null; modifiers: any[]; menu_items: { prep_min_minutes: number | null; prep_max_minutes: number | null } | null }
-type Ticket = { id: string; number: string; status: string; table_label: string | null; order_type: string; channel: string; guests: number; notes: string | null; created_at: string; ready_at: string | null; total: number; source: string | null; kitchen_late: boolean; kitchen_accepted_at: string | null; zones: { name_ar: string; name_en: string } | null; lounges: { name_ar: string; name_en: string } | null; clients: { name: string } | null; order_items: Item[] }
+type Item = { id: string; name_ar: string; name_en: string; qty: number; status: string; station: string; device: 'kitchen' | 'bar'; notes: string | null; modifiers: any[]; course: number | null; for_client_id: string | null; menu_items: { prep_min_minutes: number | null; prep_max_minutes: number | null } | null }
+type Ticket = { id: string; number: string; status: string; table_label: string | null; order_type: string; channel: string; guests: number; notes: string | null; created_at: string; ready_at: string | null; total: number; source: string | null; kitchen_late: boolean; kitchen_accepted_at: string | null; serving_order: string | null; zones: { name_ar: string; name_en: string } | null; lounges: { name_ar: string; name_en: string } | null; clients: { name: string } | null; order_items: Item[] }
 
 const STATIONS = ['all', 'hot', 'grill', 'cold', 'pastry', 'drinks'] as const
 const BAR_STATIONS = ['all', 'drinks'] as const
@@ -31,7 +31,7 @@ export default function Kds({ device: forced }: { device?: 'kitchen' | 'bar' }) 
   const [declining, setDeclining] = useState<string | null>(null)
   const now = useNow(10000)
   const q = useQuery<Ticket[]>(() => supabase.from('orders')
-    .select('id, number, status, table_label, order_type, channel, guests, notes, created_at, ready_at, total, source, kitchen_late, kitchen_accepted_at, zones(name_ar, name_en), lounges(name_ar, name_en), clients(name), order_items(id, name_ar, name_en, qty, status, station, device, notes, modifiers, menu_items(prep_min_minutes, prep_max_minutes))')
+    .select('id, number, status, table_label, order_type, channel, guests, notes, created_at, ready_at, total, source, kitchen_late, kitchen_accepted_at, serving_order, zones(name_ar, name_en), lounges(name_ar, name_en), clients(name), order_items(id, name_ar, name_en, qty, status, station, device, notes, modifiers, course, for_client_id, menu_items(prep_min_minutes, prep_max_minutes))')
     .or(`status.in.(pending,confirmed,preparing),and(status.eq.ready,ready_at.gt.${new Date(Date.now() - 20 * 60000).toISOString()})`)
     .order('created_at') as any)
   const known = useRef<Set<string> | null>(null)
@@ -199,8 +199,12 @@ function TicketCard({ o, call, now }: { o: Ticket; call: (fn: string, a: Record<
           {open.length > 0 && <div className="text-[11px] opacity-80 num">{t('prep_target')} {pMin}–{pMax}</div>}
         </div>
       </div>
+      {o.serving_order && <ServingStrip v={o.serving_order} />}
       <div className="divide-y divide-white/5">
-        {o.order_items.map((i) => (
+        {(o.serving_order === 'asap' ? o.order_items : [...o.order_items].sort((a, b) => (a.course ?? 2) - (b.course ?? 2))).map((i, idx, arr) => (<Fragment key={i.id}>
+          {o.serving_order !== 'asap' && (idx === 0 || (arr[idx - 1].course ?? 2) !== (i.course ?? 2)) && arr.some((x) => (x.course ?? 2) !== (arr[0].course ?? 2)) && (
+            <div className="bg-white/[.04] px-4 py-1 text-[11px] font-semibold uppercase tracking-wide text-copper-300">{t(`course_${i.course ?? 2}`)}</div>
+          )}
           <button key={i.id} disabled={o.status === 'ready'}
             onClick={() => call('set_item_status', { p_item: i.id, p_status: i.status === 'new' ? 'preparing' : i.status === 'preparing' ? 'ready' : 'preparing' })}
             className={cx('flex w-full items-start gap-3 px-4 py-2.5 text-start transition hover:bg-white/5', i.status === 'ready' && 'opacity-50')}>
@@ -211,7 +215,7 @@ function TicketCard({ o, call, now }: { o: Ticket; call: (fn: string, a: Record<
               {i.notes && <div className="mt-0.5 flex items-center gap-1 text-xs text-warning-100"><StickyNote className="size-3" />{i.notes}</div>}
             </div>
             <span className={cx('mt-1 size-2.5 shrink-0 rounded-full', i.status === 'ready' ? 'bg-success-600' : i.status === 'preparing' ? 'bg-warning-600 animate-pulse' : 'bg-white/30')} />
-          </button>
+          </button></Fragment>
         ))}
       </div>
       {o.notes && <div className="mx-4 mb-2 rounded-lg bg-warning-600/20 px-3 py-1.5 text-xs text-warning-100">{o.notes}</div>}
@@ -233,4 +237,13 @@ function TicketCard({ o, call, now }: { o: Ticket; call: (fn: string, a: Record<
 function useAcceptLimit() {
   const q = useQuery<any>(() => supabase.from('settings').select('kitchen_accept_min').eq('id', 1).maybeSingle() as any)
   return { kitchen_accept_min: Number(q.data?.kitchen_accept_min) || 3 }
+}
+
+/** How the guest wants the order served: by course (starters → mains → sweets) or each dish as soon as it is ready. */
+function ServingStrip({ v }: { v: string }) {
+  const { t } = useI18n()
+  const seq = v !== 'asap'
+  return <div className={cx('flex items-center gap-2 px-4 py-1.5 text-[12px] font-semibold', seq ? 'bg-copper-600/25 text-copper-200' : 'bg-info-600/25 text-info-100')}>
+    {seq ? <ListOrdered className="size-3.5" /> : <Zap className="size-3.5" />}{t(seq ? 'serve_sequential_long' : 'serve_asap_long')}
+  </div>
 }

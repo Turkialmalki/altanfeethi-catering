@@ -10,11 +10,13 @@ import { fmtDateTime } from '../lib/format'
 import { cx } from './ui'
 import { enablePush, pushPermission, needsInstall, syncPush } from '../lib/push'
 
+/** ALTANFEETHI Cuisine wordmark — light artwork for dark backgrounds, dark artwork for light ones; follows the UI language. */
 export function Logo({ light = true, className }: { light?: boolean; className?: string }) {
-  return <img src={light ? '/brand/logo-light.svg' : '/brand/logo-dark.svg'} alt="Altanfeethi" className={cx('h-10 w-auto', className)} />
+  const { lang } = useI18n()
+  return <img src={`/brand/cuisine-${lang === 'ar' ? 'ar' : 'en'}-${light ? 'light' : 'dark'}.png`} alt={lang === 'ar' ? 'التنفيذي كوزين' : 'ALTANFEETHI Cuisine'} className={cx('h-10 w-auto', className)} draggable={false} />
 }
 export function Emblem({ className }: { className?: string }) {
-  return <img src="/brand/emblem.svg" alt="" className={cx('h-7 w-auto', className)} />
+  return <img src="/brand/emblem.png" alt="" className={cx('h-7 w-auto', className)} draggable={false} />
 }
 
 export function LangToggle({ dark, compact }: { dark?: boolean; compact?: boolean }) {

@@ -1,3 +1,4 @@
+import { GUEST_APP } from '../lib/format'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
@@ -12,11 +13,11 @@ type Screen = {
 }
 
 const SCREENS: Screen[] = [
-  { key: 'guest', icon: Smartphone, accent: '#CE7A5B', device: 'phone', path: '/t/ruh-a1?guest=0555000222',
+  { key: 'guest', icon: Smartphone, accent: '#CE7A5B', device: 'phone', path: GUEST_APP + '/t/ruh-a1?guest=0555000222',
     title: ['الضيف — طلب طعام', 'Guest — order food'], who: ['ريم العنزي · طاولة A1', 'Reem · table A1'], does: ['يفتح القائمة مباشرة بدون رمز تحقق', 'Opens the menu, no code needed'] },
-  { key: 'guest-call', icon: Hand, accent: '#A25436', device: 'phone', path: '/t/ruh-a1?guest=0555000555&call=1',
+  { key: 'guest-call', icon: Hand, accent: '#A25436', device: 'phone', path: GUEST_APP + '/t/ruh-a1?guest=0555000555&call=1',
     title: ['الضيف — نداء النادل', 'Guest — call the waiter'], who: ['هند الدوسري · طاولة A1', 'Hind · table A1'], does: ['يرسل نداء نادل فور الفتح', 'Sends a waiter call as it opens'] },
-  { key: 'member', icon: Crown, accent: '#8a6a2a', device: 'phone', path: '/login?as=customer&member=1&next=/t/ruh-a1',
+  { key: 'member', icon: Crown, accent: '#8a6a2a', device: 'phone', path: GUEST_APP + '/t/ruh-a1?guest=0555000777',
     title: ['العضو — تطبيق التنفيذي', 'Member — ALTANFEETHI app'], who: ['سعود · FR-100245', 'Saud · FR-100245'], does: ['دخول العضو بدون رمز', 'Member sign-in, no code'] },
   { key: 'waiter', icon: Footprints, accent: '#1C252C', device: 'phone', path: '/login?as=waiter2&next=/app/waiter',
     title: ['النادل', 'Waiter'], who: ['سارة · كل مناطق الرياض', 'Sara · all Riyadh zones'], does: ['النداءات، الطلبات الجاهزة، أخذ الطلب', 'Calls, Ready orders, taking orders'] },
@@ -77,7 +78,7 @@ export default function Demo() {
       <main className="mx-auto -mt-4 max-w-6xl px-4 pb-16 md:px-10">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {SCREENS.map((s) => {
-            const url = origin + s.path
+            const url = s.path.startsWith('http') ? s.path : origin + s.path
             const open = qr === s.key
             return (
               <div key={s.key} className="anim-pop overflow-hidden rounded-[24px] bg-white shadow-[0_1px_2px_rgb(0,0,0,.05),0_10px_30px_rgb(28_37_44/.06)]">
