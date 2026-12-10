@@ -1,72 +1,57 @@
 import { useState } from 'react'
-import { Star, ChefHat, PackageCheck, CheckCircle2, Clock, Receipt, Heart } from 'lucide-react'
+import { Star, CheckCircle2, Clock, Receipt, Heart, Zap, ListOrdered } from 'lucide-react'
 import { toast } from 'sonner'
 import { rpc, type Order } from '../lib/sb'
 import { useT } from '../lib/i18n'
-import { Btn, Money, Ring, Sheet, cx, haptic, useNow, bell } from '../ui/kit'
+import { Btn, Money, Sheet, cx, haptic, bell } from '../ui/kit'
+import { Pass } from '../ui/Pass'
 
-export default function Tracker({ open, onClose, orders, token, refresh }: { open: boolean; onClose: () => void; orders: Order[]; token: string; refresh: () => void }) {
+export default function Tracker({ open, onClose, orders, token, table, refresh }: { open: boolean; onClose: () => void; orders: Order[]; token: string; table: string; refresh: () => void }) {
   const { t } = useT()
   return (
     <Sheet open={open} onClose={onClose} title={t('orders')} full>
-      <div className="space-y-4 px-5 pb-10 pt-2">
-        {orders.length === 0 && <div className="py-20 text-center text-ink-500"><Receipt className="mx-auto mb-3 size-10 text-copper-300" />{t('no_orders')}</div>}
-        {orders.map((o) => <OrderCard key={o.id} o={o} token={token} refresh={refresh} />)}
+      <div className="space-y-5 px-5 pb-10 pt-1">
+        {orders.length === 0 && <div className="py-24 text-center text-ink-500"><Receipt className="mx-auto mb-3 size-10 text-ink-300" />{t('no_orders')}</div>}
+        {orders.map((o) => <OrderCard key={o.id} o={o} token={token} table={table} refresh={refresh} />)}
       </div>
     </Sheet>
   )
 }
 
-function OrderCard({ o, token, refresh }: { o: Order; token: string; refresh: () => void }) {
+function OrderCard({ o, token, table, refresh }: { o: Order; token: string; table: string; refresh: () => void }) {
   const { t, lang } = useT()
-  const now = useNow(1000)
   const done = ['served', 'completed'].includes(o.status)
-  const at = ({ pending: 0, confirmed: 1, preparing: 1, ready: 2, served: 3, completed: 3 } as any)[o.status] ?? 0
-  const steps = t('steps').split('|')
-  const start = o.kitchen_accepted_at ? new Date(o.kitchen_accepted_at).getTime() : null
-  const end = o.eta_at ? new Date(o.eta_at).getTime() : null
-  const left = end ? Math.max(0, Math.round((end - now) / 1000)) : null
-  const pct = start && end ? (now - start) / (end - start) : 0
   const courses = [...new Set(o.items.map((i) => i.course ?? 2))].sort()
   const name = (i: Order['items'][number]) => (lang === 'ar' ? i.name_ar : i.name_en)
+  const live = !done && o.status !== 'cancelled'
 
   return (
-    <div className="a-up overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgb(28_37_44/.05),0_12px_30px_rgb(28_37_44/.07)]">
-      {!done && o.status !== 'cancelled' && (
-        <div className="ink-hero relative overflow-hidden px-5 pb-5 pt-6 text-center text-white">
-          <div className="arch -end-16 -top-20 size-52" />
-          <div className="mx-auto w-fit">
-            <Ring pct={o.status === 'ready' ? 1 : pct}>
-              {o.status === 'ready' ? <PackageCheck className="size-10 text-copper-300" />
-                : o.status === 'pending' ? <span className="relative"><ChefHat className="size-9 text-copper-300" /><span className="absolute -top-3 start-3 h-4 w-1 rounded-full bg-white/40" style={{ animation: 'steam 1.6s infinite' }} /></span>
-                : <div><div className="text-[30px] font-bold leading-none num">{left !== null ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '—'}</div><div className="mt-1 text-[11px] text-white/55">{left === 0 ? t('almost') : t('ready_in')}</div></div>}
-            </Ring>
-          </div>
-          <div className="mt-4 text-[19px] font-bold">{t(`st_${o.status}`)}</div>
-          <div className="mt-1 text-[12px] text-white/55 num">{o.number} · {o.serving_order === 'asap' ? t('asap') : t('sequential')}</div>
-          <div className="mt-5 grid grid-cols-4 gap-2">
-            {steps.map((s, i) => (
-              <div key={s}><div className={cx('h-1.5 overflow-hidden rounded-full', i <= at ? 'copper' : 'bg-white/12')} /><div className={cx('mt-1.5 text-[10px]', i <= at ? 'text-white/85' : 'text-white/35')}>{s}</div></div>
-            ))}
-          </div>
+    <div className="a-up">
+      {live ? <Pass o={o} table={table} /> : (
+        <div className="relative overflow-hidden rounded-[22px] px-5 py-4 hair">
+          <div className="text-[11px] text-ink-400">{t('order_no')}</div>
+          <div className="text-[20px] font-bold tracking-wide num" dir="ltr">{o.number}</div>
+          {done
+            ? <span className="a-stamp absolute end-5 top-4 rounded-lg border-2 border-ok px-2.5 py-1 text-[13px] font-bold text-ok">{t('st_served')}</span>
+            : <span className="absolute end-5 top-4 rounded-lg border-2 border-bad px-2.5 py-1 text-[13px] font-bold text-bad">{t('st_cancelled')}</span>}
+          {o.decline_reason && <div className="mt-1 text-[13px] text-bad">{o.decline_reason}</div>}
         </div>
       )}
-      <div className="p-4">
-        {done && <div className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-ok"><CheckCircle2 className="size-5" />{t('st_served')}<span className="ms-auto text-[12px] font-normal text-ink-400 num">{o.number}</span></div>}
-        {o.status === 'cancelled' && <div className="mb-3 text-[14px] font-semibold text-bad">{t('st_cancelled')}{o.decline_reason ? ` · ${o.decline_reason}` : ''}</div>}
+      <div className="px-1 pt-3">
+        <div className="mb-1 flex items-center gap-1.5 text-[12px] text-ink-500">{o.serving_order === 'asap' ? <Zap className="size-3.5" /> : <ListOrdered className="size-3.5" />}{t(o.serving_order === 'asap' ? 'asap' : 'sequential')}</div>
         {courses.map((c) => (
-          <div key={c} className="mb-2">
-            {o.serving_order === 'sequential' && courses.length > 1 && <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-copper-700">{t(`course_${c}`)}</div>}
+          <div key={c} className="mt-2">
+            {o.serving_order === 'sequential' && courses.length > 1 && <div className="text-[12px] font-semibold text-copper-700">{t(`course_${c}`)}</div>}
             {o.items.filter((i) => (i.course ?? 2) === c).map((i, k) => (
-              <div key={k} className="flex items-center gap-2.5 py-1.5 text-[14px]">
-                <span className="grid size-7 place-items-center rounded-lg bg-blush-100 text-[12px] font-bold text-copper-800 num">{i.qty}</span>
-                <span className="flex-1">{name(i)}{i.for && <span className="text-ink-400"> · {i.for}</span>}</span>
-                {i.status === 'ready' || i.status === 'served' ? <CheckCircle2 className="size-4 text-ok" /> : i.status === 'preparing' ? <Clock className="size-4 animate-pulse text-copper-500" /> : null}
+              <div key={k} className="flex items-center gap-3 py-1.5 text-[14px]">
+                <span className="w-6 text-[13px] font-semibold text-ink-400 num">{i.qty}×</span>
+                <span className="flex-1">{name(i)}{i.for && <span className="text-ink-400"> — {i.for}</span>}</span>
+                {i.status === 'ready' || i.status === 'served' ? <CheckCircle2 className="size-4 text-ok" /> : i.status === 'preparing' ? <Clock className="a-blink size-4 text-copper-500" /> : null}
               </div>
             ))}
           </div>
         ))}
-        {o.total_due > 0 && <div className="mt-2 flex items-center justify-between border-t border-ink-100 pt-2.5 text-[13px]"><span className="text-ink-500">{o.payment_status === 'paid' ? '✓ HyperPay' : ''}</span><Money v={o.total_due} className="font-semibold" /></div>}
+        {o.total_due > 0 && <div className="mt-2 flex items-center justify-between border-t border-ink-100 pt-2.5 text-[13px]"><span className="text-ink-500">{o.payment_status === 'paid' ? t('paid_card') : t('amount_due')}</span><Money v={o.total_due} className="font-semibold" /></div>}
         {done && <RateBox o={o} token={token} refresh={refresh} />}
       </div>
     </div>
@@ -76,10 +61,10 @@ function OrderCard({ o, token, refresh }: { o: Order; token: string; refresh: ()
 function RateBox({ o, token, refresh }: { o: Order; token: string; refresh: () => void }) {
   const { t } = useT()
   const [open, setOpen] = useState(false)
-  if (o.rating) return <div className="mt-3 flex items-center gap-1 rounded-2xl bg-blush-50 px-3 py-2.5 text-[13px] text-copper-800">{[1, 2, 3, 4, 5].map((i) => <Star key={i} className={cx('size-4', i <= o.rating! ? 'fill-copper-500 text-copper-500' : 'text-ink-300')} />)}<span className="ms-2">{t('feedback_done')}</span></div>
+  if (o.rating) return <div className="mt-3 flex items-center gap-1 rounded-2xl bg-ink-50 px-3 py-2.5 text-[13px] text-ink-700">{[1, 2, 3, 4, 5].map((i) => <Star key={i} className={cx('size-4', i <= o.rating! ? 'fill-copper-500 text-copper-500' : 'text-ink-300')} />)}<span className="ms-2">{t('feedback_done')}</span></div>
   return (
     <>
-      <Btn variant="ink" className="mt-3 h-12 rounded-2xl text-[15px]" onClick={() => setOpen(true)}><Heart className="size-4" />{t('rate_now')}</Btn>
+      <Btn variant="white" className="mt-3 h-12 text-[15px]" onClick={() => setOpen(true)}><Heart className="size-4" />{t('rate_now')}</Btn>
       <Sheet open={open} onClose={() => setOpen(false)}>
         <RateForm onSubmit={async (v) => {
           if (o.feedback_token) await rpc('submit_feedback', { p_token: o.feedback_token, p_rating: v.rating, p_food: v.food, p_speed: v.speed, p_service: v.service, p_liked: v.liked, p_comment: v.comment, p_source: 'app' })
@@ -123,10 +108,10 @@ export function RateForm({ initial = 0, onSubmit }: { initial?: number; onSubmit
           <div>
             <div className="mb-2 text-[15px] font-medium">{t('liked')}</div>
             <div className="flex flex-wrap gap-2">
-              {opts.map((o) => { const on = v.liked.includes(o); return <button key={o} onClick={() => setV({ ...v, liked: on ? v.liked.filter((x) => x !== o) : [...v.liked, o] })} className={cx('press rounded-full px-3.5 py-2 text-[13px] font-medium', on ? 'copper text-white' : 'bg-white text-ink-700 shadow-sm')}>{o}</button> })}
+              {opts.map((o) => { const on = v.liked.includes(o); return <button key={o} onClick={() => setV({ ...v, liked: on ? v.liked.filter((x) => x !== o) : [...v.liked, o] })} className={cx('press rounded-full px-3.5 py-2 text-[13px] font-medium', on ? 'bg-ink-900 text-white' : 'bg-ink-50 text-ink-700')}>{o}</button> })}
             </div>
           </div>
-          <textarea value={v.comment} onChange={(e) => setV({ ...v, comment: e.target.value })} rows={3} placeholder={t('comment_ph')} className="w-full resize-none rounded-2xl bg-white p-3.5 text-[15px] shadow-sm outline-none focus:ring-2 focus:ring-copper-500" />
+          <textarea value={v.comment} onChange={(e) => setV({ ...v, comment: e.target.value })} rows={3} placeholder={t('comment_ph')} className="w-full resize-none rounded-2xl bg-ink-50 p-3.5 text-[15px] outline-none focus:ring-2 focus:ring-ink-900" />
           <Btn busy={busy} onClick={async () => { setBusy(true); try { await onSubmit(v) } finally { setBusy(false) } }}>{t('send')}</Btn>
         </div>
       )}

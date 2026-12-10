@@ -99,7 +99,7 @@ export default function Login() {
       {/* form side */}
       <main className="ios-bg relative flex min-h-dvh flex-col">
         <header className="flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),1rem)] lg:hidden">
-          <span className="flex items-center gap-2"><Emblem className="h-8" /><span className="text-[15px] font-semibold">{t('app_name')}</span></span><LangToggle compact />
+          <Logo light={false} className="h-11" /><LangToggle compact />
         </header>
         <div className="flex flex-1 items-start justify-center px-5 py-8 sm:items-center sm:py-12">
           <div className="anim-slide w-full max-w-[420px]">

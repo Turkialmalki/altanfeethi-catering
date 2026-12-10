@@ -50,32 +50,46 @@ export default function Cart({ open, onClose, code, token, state, items, vat, pe
     } catch (e) { haptic(60); toast.error(t(`e_${errCode(e)}`)) } finally { setBusy(false) }
   }
 
+  const n = lines.reduce((a, l) => a + l.qty, 0)
   return (
     <>
       <Sheet open={open && !pay} onClose={onClose} title={t('your_order')} full>
         {lines.length === 0 ? (
-          <div className="grid place-items-center px-8 py-20 text-center">
-            <span className="grid size-20 place-items-center rounded-full bg-white shadow-sm"><ShoppingBag className="size-8 text-copper-500" /></span>
+          <div className="grid place-items-center px-8 py-24 text-center">
+            <span className="grid size-20 place-items-center rounded-full bg-ink-50"><ShoppingBag className="size-8 text-ink-400" /></span>
             <div className="mt-5 text-[19px] font-bold">{t('empty_cart')}</div><div className="mt-1 text-[14px] text-ink-500">{t('empty_cart_sub')}</div>
           </div>
         ) : (
-          <div className="space-y-5 px-5 pb-6 pt-2">
+          <div className="px-5 pb-6">
+            {/* the bill, up front */}
+            <div className="rounded-[22px] p-5 hair">
+              <div className="text-[13px] text-ink-500">{total > 0 ? t('amount_due') : t('your_order')}</div>
+              <div className="mt-0.5 flex items-end justify-between gap-3">
+                <div className="text-[34px] font-bold leading-none">{total > 0 ? <Money v={total} /> : <span className="text-copper-700">{t('complimentary')}</span>}</div>
+                <div className="pb-1 text-[13px] text-ink-500 num">{n} {t('items')}</div>
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t border-ink-100 pt-3.5 text-[13px]">
+                <span className="text-ink-500">{t('payment_method')}</span>
+                <span className="inline-flex items-center gap-1.5 font-semibold">{total > 0 ? <><CreditCard className="size-4" />{t('card')} · HyperPay</> : <><ShieldCheck className="size-4 text-ok" />{t('no_payment')}</>}</span>
+              </div>
+            </div>
+
             {groups.map(({ p, lines: ls }) => (
-              <div key={p.id}>
-                <div className="mb-2 flex items-center gap-2 px-1"><Avatar name={p.name} size={26} /><span className="text-[14px] font-semibold">{p.id === state.me.id ? t('me') : p.name}</span></div>
-                <div className="card divide-y divide-ink-100 overflow-hidden">
+              <div key={p.id} className="mt-6">
+                {people.length > 1 && <div className="mb-1 flex items-center gap-2"><Avatar name={p.name} size={24} /><span className="text-[14px] font-semibold">{p.id === state.me.id ? t('me') : p.name}</span></div>}
+                <div className="divide-y divide-ink-100">
                   {ls.map((l) => {
                     const it = byId[l.item_id]; if (!it) return null
                     const pr = priceFor(it, tier(l.for))
                     return (
-                      <div key={l.key} className="flex items-center gap-3 p-3">
+                      <div key={l.key} className="flex items-center gap-3 py-3">
                         <div className="size-14 shrink-0 overflow-hidden rounded-xl bg-blush-100">{it.image_url && <img src={it.image_url} alt="" className="size-full object-cover" />}</div>
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[15px] font-semibold">{pick(it, 'name')}</div>
-                          <div className="text-[12px]">{pr ? <Money v={pr * l.qty} className="font-semibold" /> : <span className="text-copper-700">{t('complimentary')}</span>}{l.notes && <span className="text-ink-500"> · {l.notes}</span>}</div>
+                          <div className="truncate text-[13px]">{pr ? <Money v={pr * l.qty} className="font-medium" /> : <span className="text-copper-700">{t('complimentary')}</span>}{l.notes && <span className="text-ink-400"> — {l.notes}</span>}</div>
                         </div>
-                        {l.qty === 1 ? <button onClick={() => setQty(l.key, 0)} className="press grid size-9 place-items-center rounded-full bg-ink-100 text-ink-500" aria-label="remove"><Trash2 className="size-4" /></button> : null}
-                        <Stepper v={l.qty} set={(n) => setQty(l.key, n)} min={1} />
+                        {l.qty === 1 && <button onClick={() => setQty(l.key, 0)} className="press grid size-8 place-items-center rounded-full text-ink-400" aria-label="remove"><Trash2 className="size-4" /></button>}
+                        <Stepper small v={l.qty} set={(q) => setQty(l.key, q)} min={1} />
                       </div>
                     )
                   })}
@@ -83,38 +97,39 @@ export default function Cart({ open, onClose, code, token, state, items, vat, pe
               </div>
             ))}
 
-            <div>
-              <div className="mb-2 px-1 text-[14px] font-semibold">{t('serving_order')}</div>
-              <div className="grid grid-cols-2 gap-2.5">
+            <div className="mt-6">
+              <div className="text-[16px] font-semibold">{t('serving_order')}</div>
+              <div className="mt-2 grid grid-cols-2 gap-1 rounded-2xl bg-ink-50 p-1">
                 {([['sequential', ListOrdered], ['asap', Zap]] as const).map(([k, I]) => (
-                  <button key={k} onClick={() => { haptic(); setServing(k) }} className={cx('press card p-3.5 text-start ring-2', serving === k ? 'ring-copper-500' : 'ring-transparent')}>
-                    <span className={cx('grid size-9 place-items-center rounded-xl', serving === k ? 'copper text-white' : 'bg-blush-100 text-copper-700')}><I className="size-4.5" /></span>
-                    <div className="mt-2 text-[15px] font-semibold">{t(k)}</div><div className="mt-0.5 text-[12px] leading-snug text-ink-500">{t(`${k}_sub`)}</div>
+                  <button key={k} onClick={() => { haptic(); setServing(k) }} className={cx('press flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[14px] font-semibold transition', serving === k ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500')}>
+                    <I className="size-4" />{t(k)}
                   </button>
                 ))}
               </div>
+              <p className="mt-2 text-[13px] text-ink-500">{t(`${serving}_sub`)}</p>
             </div>
 
-            <label className="card flex h-14 items-center gap-3 px-4">
-              <Mail className="size-5 text-ink-400" />
-              <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" dir="ltr" placeholder={t('email_ph')} className="h-full flex-1 bg-transparent text-[14px] outline-none placeholder:text-ink-400" />
+            <label className="mt-6 block">
+              <span className="text-[16px] font-semibold">{t('email_title')}</span>
+              <span className="mt-2 flex h-12 items-center gap-3 rounded-2xl bg-ink-50 px-4 focus-within:ring-2 focus-within:ring-ink-900">
+                <Mail className="size-5 text-ink-400" />
+                <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" dir="ltr" placeholder={t('email_ph')} className="h-full flex-1 bg-transparent text-[14px] outline-none placeholder:text-ink-400" />
+              </span>
             </label>
 
-            <div className="card space-y-2.5 p-4 text-[15px]">
-              {amount === 0 ? (
-                <div className="flex items-center justify-between"><span className="text-ink-500">{t('complimentary_items')}</span><span className="font-semibold text-copper-700">{t('complimentary')}</span></div>
-              ) : (<>
+            {amount > 0 && (
+              <div className="mt-6 space-y-2 text-[14px]">
                 <div className="flex justify-between"><span className="text-ink-500">{t('subtotal')}</span><Money v={amount} /></div>
                 <div className="flex justify-between"><span className="text-ink-500">{t('vat')} {Math.round(vat * 100)}%</span><Money v={vatAmt} /></div>
-                <div className="flex justify-between border-t border-ink-100 pt-2.5 text-[17px] font-bold"><span>{t('total')}</span><Money v={total} /></div>
-              </>)}
-              <div className="flex items-center gap-2 border-t border-ink-100 pt-2.5 text-[13px] text-ink-500"><ShieldCheck className="size-4 text-ok" />{t('delivered_to_you')}</div>
-            </div>
+                <div className="flex justify-between border-t border-ink-100 pt-2 text-[16px] font-bold"><span>{t('total')}</span><Money v={total} /></div>
+              </div>
+            )}
+            <p className="mt-5 flex items-center gap-2 text-[13px] text-ink-500"><ShieldCheck className="size-4 text-ok" />{t('delivered_to_you')}</p>
           </div>
         )}
         {lines.length > 0 && (
-          <div className="frost sticky bottom-0 border-t border-black/5 px-5 pt-3 safe-b">
-            <Btn busy={busy} onClick={submit}>{total > 0 ? <><Lock className="size-5" />{t('pay_and_order')} · <Money v={total} /></> : t('place_order')}</Btn>
+          <div className="bar-blur sticky bottom-0 border-t border-ink-100 px-5 pt-3 safe-b">
+            <Btn busy={busy} onClick={submit}>{total > 0 ? <><Lock className="size-4" />{t('pay_and_order')}<span className="opacity-60">·</span><Money v={total} /></> : t('place_order')}</Btn>
           </div>
         )}
       </Sheet>
@@ -140,15 +155,14 @@ function PaySheet({ pay, code, onClose }: { pay: { widget: string; payment_id: s
   return (
     <Sheet open onClose={onClose} title={t('pay_title')} full>
       <div className="px-5 pb-8">
-        <div className="ink-hero relative overflow-hidden rounded-[24px] p-5 text-white">
-          <div className="arch -end-16 -top-16 size-44" />
-          <div className="text-[13px] text-white/60">{t('pay_sub')}</div>
-          <div className="mt-1 text-[34px] font-bold"><Money v={pay.total} /></div>
-          <div className="mt-3 flex items-center gap-2 text-[12px] text-white/55"><Lock className="size-3.5" />HyperPay · VISA · Mastercard</div>
+        <div className="rounded-[22px] p-5 hair">
+          <div className="text-[13px] text-ink-500">{t('pay_sub')}</div>
+          <div className="mt-0.5 text-[34px] font-bold leading-none"><Money v={pay.total} /></div>
+          <div className="mt-4 flex items-center justify-between border-t border-ink-100 pt-3.5 text-[13px]"><span className="flex items-center gap-1.5 text-ink-500"><Lock className="size-3.5" />{t('secure')}</span><span className="font-semibold">VISA · Mastercard</span></div>
         </div>
-        {pay.test && <div className="mt-3 flex items-center gap-2 rounded-2xl bg-blush-100 px-3.5 py-3 text-[12px] text-copper-800" dir="ltr"><CreditCard className="size-4 shrink-0" />{t('test_card')}</div>}
+        {pay.test && <div className="mt-3 flex items-center gap-2 rounded-2xl bg-ink-50 px-3.5 py-3 text-[12px] text-ink-600" dir="ltr"><CreditCard className="size-4 shrink-0" />{t('test_card')}</div>}
         {!ready && <div className="skel mt-4 h-72 rounded-[22px]" />}
-        <div className={cx('mt-4 rounded-[22px] bg-white p-3 shadow-sm', !ready && 'hidden')} dir="ltr">
+        <div className={cx('mt-4 rounded-[22px] bg-white p-3 hair', !ready && 'hidden')} dir="ltr">
           <form action={back} className="paymentWidgets" data-brands="VISA MASTER" />
         </div>
       </div>

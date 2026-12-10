@@ -1,6 +1,6 @@
-import { StrictMode, lazy, Suspense, type ReactNode } from 'react'
+import { StrictMode, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import Demo from './pages/Demo'
 import { LiveNotifier } from './components/LiveNotifier'
@@ -8,6 +8,7 @@ import './index.css'
 import { I18nProvider, useI18n } from './lib/i18n'
 import { AuthProvider, homeFor, useAuth, type Role } from './lib/auth'
 import Login, { GuestOnly } from './pages/Login'
+import { GUEST_APP } from './lib/format'
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'))
 
 const Dashboard = lazy(() => import('./pages/admin/Dashboard'))
@@ -29,7 +30,6 @@ const LoungeStockPage = lazy(() => import('./pages/admin/LoungeStockPage'))
 const ShiftsPage = lazy(() => import('./pages/admin/Shifts'))
 const Service = lazy(() => import('./pages/admin/Service'))
 const Integration = lazy(() => import('./pages/admin/Integration'))
-const WebLink = lazy(() => import('./pages/guest/WebLink'))
 const WaiterApp = lazy(() => import('./pages/app/Waiter'))
 const StaffApp = lazy(() => import('./pages/app/Staff'))
 const InvoicePrint = lazy(() => import('./pages/print/InvoicePrint'))
@@ -96,7 +96,7 @@ function App() {
         </Route>
         <Route path="/kds" element={<Guard roles={[...MGR, 'chef']}><Kds /></Guard>} />
         <Route path="/bar" element={<Guard roles={[...MGR, 'chef']}><Kds device="bar" /></Guard>} />
-        <Route path="/t/:code" element={<Suspense fallback={<Splash />}><WebLink /></Suspense>} />
+        <Route path="/t/:code" element={<ToGuestApp />} />
         <Route path="/app/waiter" element={<Guard roles={[...MGR, 'waiter']}><WaiterApp /></Guard>} />
         <Route path="/app/staff" element={<Guard roles={['admin', 'manager', 'caterer', 'staff', 'waiter', 'chef', 'storekeeper']}><StaffApp /></Guard>} />
         <Route path="/print/invoice/:id" element={<Guard><InvoicePrint /></Guard>} />
@@ -121,3 +121,10 @@ createRoot(document.getElementById('root')!).render(
     </I18nProvider>
   </StrictMode>,
 )
+
+/** Table QR codes printed before the guest app moved keep working: send them to ALTANFEETHI Cuisine with the same table and query. */
+function ToGuestApp() {
+  const { code } = useParams()
+  useEffect(() => { window.location.replace(`${GUEST_APP}/t/${code}${window.location.search}`) }, [code])
+  return <Splash />
+}

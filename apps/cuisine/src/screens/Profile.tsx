@@ -22,10 +22,9 @@ export default function Profile({ open, onClose, token, state, people, onParty, 
   return (
     <Sheet open={open} onClose={onClose} title={t('profile')} full>
       <div className="space-y-6 px-5 pb-6 pt-2">
-        <div className="ink-hero relative flex items-center gap-3 overflow-hidden rounded-[24px] p-4 text-white">
-          <div className="arch -end-10 -top-16 size-40" />
+        <div className="pass flex items-center gap-3 p-4">
           <Avatar name={state.me.name} size={52} />
-          <div className="min-w-0 flex-1"><div className="truncate text-[18px] font-bold">{state.me.name}</div><div className="text-[12px] text-white/55 num">{state.me.fr_number || ''}</div></div>
+          <div className="min-w-0 flex-1"><div className="truncate text-[18px] font-bold">{state.me.name}</div><div className="text-[12px] text-white/55 num" dir="ltr">{state.me.fr_number || ''}</div></div>
           <TierBadge t={state.me.membership_type} dark />
         </div>
 
@@ -34,7 +33,7 @@ export default function Profile({ open, onClose, token, state, people, onParty, 
           <p className="mt-0.5 text-[13px] text-ink-500">{t('allergies_sub')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {ALLERGENS.map((a) => { const on = al.includes(a); return (
-              <button key={a} onClick={() => { haptic(); setAl(on ? al.filter((x) => x !== a) : [...al, a]) }} className={cx('press inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-[14px] font-medium', on ? 'bg-warn text-white' : 'bg-white text-ink-700 shadow-sm')}>
+              <button key={a} onClick={() => { haptic(); setAl(on ? al.filter((x) => x !== a) : [...al, a]) }} className={cx('press inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-[14px] font-medium', on ? 'bg-bad text-white' : 'bg-ink-50 text-ink-700')}>
                 {on && <Check className="size-4" />}{t(`a_${a}`)}
               </button>) })}
           </div>
@@ -42,12 +41,12 @@ export default function Profile({ open, onClose, token, state, people, onParty, 
 
         <section>
           <div className="mb-2 text-[16px] font-semibold">{t('serving_order')}</div>
-          <div className="card divide-y divide-ink-100 overflow-hidden">
+          <div className="divide-y divide-ink-100 overflow-hidden rounded-2xl hair">
             {([['sequential', ListOrdered], ['asap', Zap]] as const).map(([k, I]) => (
               <button key={k} onClick={() => setSo(k)} className="press flex w-full items-center gap-3 p-3.5 text-start">
-                <span className="grid size-9 place-items-center rounded-xl bg-blush-100 text-copper-700"><I className="size-4.5" /></span>
+                <span className="grid size-9 place-items-center rounded-xl bg-ink-50"><I className="size-4.5" /></span>
                 <span className="flex-1"><span className="block text-[15px] font-semibold">{t(k)}</span><span className="block text-[12px] text-ink-500">{t(`${k}_sub`)}</span></span>
-                <span className={cx('grid size-6 place-items-center rounded-full border-2', so === k ? 'border-transparent copper text-white' : 'border-ink-300')}>{so === k && <Check className="size-3.5" />}</span>
+                <span className={cx('grid size-6 place-items-center rounded-full border-2', so === k ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200')}>{so === k && <Check className="size-3.5" />}</span>
               </button>
             ))}
           </div>
@@ -55,7 +54,7 @@ export default function Profile({ open, onClose, token, state, people, onParty, 
 
         <section>
           <div className="mb-2 text-[16px] font-semibold">{t('companions')}</div>
-          <button onClick={onParty} className="press card flex w-full items-center gap-3 p-3.5 text-start">
+          <button onClick={onParty} className="press flex w-full items-center gap-3 rounded-2xl p-3.5 text-start hair">
             <span className="flex -space-x-2 rtl:space-x-reverse">{people.map((p) => <Avatar key={p.id} name={p.name} size={34} className="ring-2 ring-white" />)}</span>
             <span className="flex-1 text-[14px] text-ink-600">{people.length > 1 ? people.slice(1).map((p) => p.name.split(' ')[0]).join('، ') : t('just_me')}</span>
             <Users className="size-5 text-ink-400" />
@@ -63,12 +62,12 @@ export default function Profile({ open, onClose, token, state, people, onParty, 
         </section>
 
         <section className="space-y-2">
-          <label className="card flex h-14 items-center gap-3 px-4"><Mail className="size-5 text-ink-400" /><input value={email} onChange={(e) => setEmail(e.target.value)} type="email" dir="ltr" placeholder={t('email')} className="h-full flex-1 bg-transparent text-[15px] outline-none" /></label>
-          <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="press card flex h-14 w-full items-center gap-3 px-4 text-[15px]"><Globe className="size-5 text-ink-400" /><span className="flex-1 text-start">{t('language')}</span><span className="text-ink-500">{lang === 'ar' ? 'العربية' : 'English'}</span></button>
-          <button onClick={onSignOut} className="press card flex h-14 w-full items-center gap-3 px-4 text-[15px] text-bad"><LogOut className="size-5" />{t('sign_out')}</button>
+          <label className="flex h-14 items-center gap-3 rounded-2xl bg-ink-50 px-4"><Mail className="size-5 text-ink-400" /><input value={email} onChange={(e) => setEmail(e.target.value)} type="email" dir="ltr" placeholder={t('email')} className="h-full flex-1 bg-transparent text-[15px] outline-none" /></label>
+          <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="press flex h-14 w-full items-center gap-3 rounded-2xl px-4 text-[15px] hair"><Globe className="size-5 text-ink-400" /><span className="flex-1 text-start">{t('language')}</span><span className="text-ink-500">{lang === 'ar' ? 'العربية' : 'English'}</span></button>
+          <button onClick={onSignOut} className="press flex h-14 w-full items-center gap-3 rounded-2xl px-4 text-[15px] text-bad hair"><LogOut className="size-5" />{t('sign_out')}</button>
         </section>
       </div>
-      <div className="frost sticky bottom-0 border-t border-black/5 px-5 pt-3 safe-b"><Btn busy={busy} onClick={save}>{t('saved').replace('تم الحفظ', 'حفظ').replace('Saved', 'Save')}</Btn></div>
+      <div className="bar-blur sticky bottom-0 border-t border-ink-100 px-5 pt-3 safe-b"><Btn busy={busy} onClick={save}>{t('save')}</Btn></div>
     </Sheet>
   )
 }

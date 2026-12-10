@@ -7,7 +7,7 @@ import { useI18n } from '../lib/i18n'
 import { useAuth, isManager } from '../lib/auth'
 import { useQuery, useRealtime, useNow, beep } from '../lib/hooks'
 import { minsSince, fmtTime, money } from '../lib/format'
-import { Emblem, LangToggle, NotificationsBell } from '../components/common'
+import { Logo, LangToggle, NotificationsBell } from '../components/common'
 import { cx } from '../components/ui'
 
 type Item = { id: string; name_ar: string; name_en: string; qty: number; status: string; station: string; device: 'kitchen' | 'bar'; notes: string | null; modifiers: any[]; course: number | null; for_client_id: string | null; menu_items: { prep_min_minutes: number | null; prep_max_minutes: number | null } | null }
@@ -76,7 +76,7 @@ export default function Kds({ device: forced }: { device?: 'kitchen' | 'bar' }) 
       {flash > 0 && <div key={flash} className="anim-flash pointer-events-none fixed inset-0 z-40 border-[6px] border-copper-500" />}
       <header className="relative flex flex-wrap items-center gap-3 border-b border-white/10 bg-ink-900 px-4 py-3">
         <div className={cx('absolute inset-x-0 top-0 h-1', bar ? 'bg-[#7A5BCE]' : 'bg-[#3E9A72]')} />
-        <Emblem className="h-8" />
+        <Logo className="h-11" />
         <div className="me-4">
           <div className="flex items-center gap-2 text-lg font-semibold leading-tight">{bar ? <Coffee className="size-5 text-copper-400" /> : <CookingPot className="size-5 text-copper-400" />}{t(bar ? 'bar_title' : 'kds_title')}</div>
           <div className="text-xs text-white/45 num">{new Date(now).toLocaleTimeString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', { hour: '2-digit', minute: '2-digit' })} · {profile?.full_name}</div>

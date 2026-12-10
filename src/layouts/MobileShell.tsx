@@ -4,7 +4,7 @@ import { LogOut, LayoutDashboard, WifiOff } from 'lucide-react'
 import { useI18n } from '../lib/i18n'
 import { useAuth, isManager } from '../lib/auth'
 import { useOnline } from '../lib/hooks'
-import { Emblem, LangToggle, NotificationsBell } from '../components/common'
+import { Logo, LangToggle, NotificationsBell } from '../components/common'
 import { cx } from '../components/ui'
 import { portalForRole } from '../lib/portals'
 
@@ -31,7 +31,7 @@ export function MobileShell<T extends string>({ title, subtitle, tabs, tab, onTa
         <header className={cx('absolute inset-x-0 top-0 z-30 flex items-center gap-2 px-4 pb-2 pt-[max(env(safe-area-inset-top),.75rem)] transition-all md:px-8',
           scrolled ? 'ios-bar border-b hairline' : 'bg-transparent')}>
           <span className="h-1 w-6 rounded-full" style={{ background: portal.accent }} />
-          <Emblem className="h-6" />
+          <Logo light={false} className="h-9" />
           <div className={cx('min-w-0 flex-1 truncate text-center text-[17px] font-semibold transition-all duration-300', scrolled ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1')}>{title}</div>
           <LangToggle compact />
           <NotificationsBell />

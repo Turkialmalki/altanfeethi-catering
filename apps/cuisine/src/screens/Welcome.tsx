@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Smartphone, Sparkles, CheckCircle2, Hand, UtensilsCrossed, ShieldCheck, Globe } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Smartphone, Sparkles, CheckCircle2, Hand, ShieldCheck, Globe } from 'lucide-react'
 import { toast } from 'sonner'
 import { rpc, errCode } from '../lib/sb'
 import { useT } from '../lib/i18n'
@@ -33,41 +33,49 @@ export default function Welcome({ info, code, onToken, intent }: { info: Info; c
   }
 
   return (
-    <div className="ink-hero relative min-h-dvh overflow-hidden text-white">
-      <div className="arch -end-40 -top-40 size-[420px]" /><div className="arch -end-20 -top-20 size-[260px]" /><div className="arch -bottom-56 -start-48 size-[520px]" />
-      <div className="relative mx-auto flex min-h-dvh max-w-lg flex-col px-6 safe-t safe-b">
-        <div className="flex items-center justify-between pt-2">
-          <span className="text-[12px] text-white/50">{pick(info.terminal, 'name')}</span>
-          <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="press glass inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px]"><Globe className="size-4" />{lang === 'ar' ? 'English' : 'العربية'}</button>
+    <div className="min-h-dvh bg-ink-50">
+      <div className="mx-auto flex min-h-dvh max-w-lg flex-col px-5 safe-t safe-b">
+        <div className="flex items-center justify-end pt-1">
+          <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="press inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-[13px] hair"><Globe className="size-4" />{lang === 'ar' ? 'English' : 'العربية'}</button>
         </div>
 
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <Logo dark className="a-up h-36 w-auto" />
-          <div className="a-up mt-10 text-[13px] uppercase tracking-[.25em] text-copper-300" style={{ animationDelay: '.1s' }}>{pick(info.lounge, 'name')}</div>
-          <h1 className="a-up mt-3 text-[40px] font-bold leading-tight tracking-tight" style={{ animationDelay: '.15s' }}>{t('welcome')}</h1>
-          <p className="a-up mt-3 max-w-xs text-[16px] leading-relaxed text-white/65" style={{ animationDelay: '.2s' }}>{t('welcome_sub')}</p>
-          <div className="a-up glass mt-7 inline-flex items-center gap-2.5 rounded-full px-4 py-2.5 text-[14px]" style={{ animationDelay: '.25s' }}>
-            <CheckCircle2 className="size-5 text-copper-300" />{t('seat_linked')}
+        <div className="flex flex-1 flex-col justify-center py-6">
+          <Logo className="a-up mx-auto h-32 w-auto" />
+          {/* the seat, as a ticket stub */}
+          <div className="a-up mt-10 overflow-hidden rounded-[22px] bg-white" style={{ animationDelay: '.08s', ['--notch' as any]: 'var(--color-ink-50)' }}>
+            <div className="grid grid-cols-[1fr_auto] gap-4 px-5 pb-4 pt-5">
+              <div className="min-w-0">
+                <div className="text-[11px] text-ink-400">{t('lounge')}</div>
+                <div className="truncate text-[17px] font-bold">{pick(info.lounge, 'name')}</div>
+                <div className="mt-0.5 truncate text-[13px] text-ink-500">{pick(info.terminal, 'name')}</div>
+              </div>
+              <div className="text-end">
+                <div className="text-[11px] text-ink-400">{t('table')}</div>
+                <div className="text-[30px] font-bold leading-none num">{info.label}</div>
+              </div>
+            </div>
+            <div className="pass-tear light" />
+            <div className="flex items-center gap-2 px-5 py-3.5 text-[13px] text-ink-600"><CheckCircle2 className="size-4 text-ok" />{t('seat_linked')}</div>
           </div>
+          <h1 className="a-up mt-8 text-[30px] font-bold leading-tight" style={{ animationDelay: '.14s' }}>{t('welcome')}</h1>
+          <p className="a-up mt-2 text-[16px] leading-relaxed text-ink-500" style={{ animationDelay: '.18s' }}>{t('welcome_sub')}</p>
         </div>
 
-        <div className="a-up space-y-3 pb-2" style={{ animationDelay: '.3s' }}>
-          <Btn onClick={() => setOpen('order')}><UtensilsCrossed className="size-5" />{t('start')}<Fwd className="size-5 opacity-70" /></Btn>
-          <button onClick={() => { haptic(); setOpen('call') }} className="press glass flex h-[54px] w-full items-center justify-center gap-2 rounded-[20px] text-[16px] font-semibold">
-            <Hand className="size-5 text-copper-300" />{t('call_waiter')}
-          </button>
-          <div className="flex items-center justify-center gap-1.5 pt-2 text-[12px] text-white/40"><ShieldCheck className="size-4" />ALTANFEETHI · {lang === 'ar' ? 'كل طلب يُسجّل باسمك' : 'every order is linked to you'}</div>
+        <div className="a-up space-y-2.5 pb-2" style={{ animationDelay: '.22s' }}>
+          <Btn onClick={() => setOpen('order')}>{t('start')}<Fwd className="size-5 opacity-60" /></Btn>
+          <Btn variant="white" onClick={() => setOpen('call')}><Hand className="size-5" />{t('call_waiter')}</Btn>
+          <div className="flex items-center justify-center gap-1.5 pt-2 text-[12px] text-ink-400"><ShieldCheck className="size-4" />{t('linked_to_you')}</div>
         </div>
       </div>
 
       <Sheet open={!!open} onClose={() => setOpen(null)} title={t('verify_title')}>
         <Verify code={code} onToken={(tk) => onToken(tk, open === 'call')} />
-        <div className="mx-5 mb-6 rounded-[22px] border border-dashed border-copper-300 bg-blush-50 p-4 safe-b">
-          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold text-copper-800"><Sparkles className="size-4" />{t('demo_quick')}<span className="font-normal text-ink-400">· {t('no_code')}</span></div>
+        <div className="mx-5 mb-6 rounded-[20px] bg-ink-50 p-4 safe-b">
+          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold"><Sparkles className="size-4 text-copper-500" />{t('demo_quick')}<span className="font-normal text-ink-400">— {t('no_code')}</span></div>
           <div className="grid grid-cols-2 gap-2">
             {DEMO_GUESTS.map((g) => (
-              <button key={g.phone + g.name} disabled={!!busy} onClick={() => quick(g)} className="press flex items-center gap-2.5 rounded-2xl bg-white p-2.5 text-start shadow-sm disabled:opacity-50">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full copper text-[15px] font-bold text-white">{busy === g.phone ? <Spinner className="size-4" /> : g.name.slice(0, 1)}</span>
+              <button key={g.phone + g.name} disabled={!!busy} onClick={() => quick(g)} className="press flex items-center gap-2.5 rounded-2xl bg-white p-2.5 text-start disabled:opacity-50">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink-900 text-[15px] font-bold text-white">{busy === g.phone ? <Spinner className="size-4" /> : g.name.slice(0, 1)}</span>
                 <span className="min-w-0"><span className="block truncate text-[14px] font-semibold text-ink-900">{g.name.split(' ')[0]}</span><span className="block truncate text-[11px] text-ink-500">{g.note[lang === 'ar' ? 0 : 1]}</span></span>
               </button>
             ))}
@@ -108,7 +116,7 @@ function Verify({ code, onToken }: { code: string; onToken: (t: string) => void 
       {step === 'mobile' && (
         <div className="a-fade">
           <p className="text-[15px] leading-relaxed text-ink-500">{t('verify_sub')}</p>
-          <label className="mt-4 flex h-[60px] items-center gap-3 rounded-[18px] bg-white px-4 shadow-sm ring-1 ring-ink-200 focus-within:ring-2 focus-within:ring-copper-500">
+          <label className="mt-4 flex h-14 items-center gap-3 rounded-2xl bg-ink-50 px-4 focus-within:ring-2 focus-within:ring-ink-900">
             <Smartphone className="size-5 text-ink-400" />
             <input dir="ltr" inputMode="tel" autoComplete="tel" placeholder="05X XXX XXXX" value={phone} onChange={(e) => setPhone(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()}
               className="h-full flex-1 bg-transparent text-[19px] tracking-wide outline-none placeholder:text-ink-300" aria-label={t('mobile')} />
@@ -120,10 +128,10 @@ function Verify({ code, onToken }: { code: string; onToken: (t: string) => void 
         <div className="a-fade">
           <div className="text-[17px] font-semibold">{t('who_are_you')}</div>
           <p className="mt-1 text-[14px] text-ink-500">{t('shared_mobile')}</p>
-          <div className="card mt-4 divide-y divide-ink-100 overflow-hidden">
+          <div className="mt-4 divide-y divide-ink-100 overflow-hidden rounded-2xl hair">
             {contacts.map((c) => (
               <button key={c.id} onClick={() => { setWho(c.id); setStep('otp'); setTimeout(() => box.current?.focus(), 300) }} className="press flex w-full items-center gap-3 px-4 py-4 text-start">
-                <span className="grid size-11 place-items-center rounded-full bg-blush-100 font-bold text-copper-700">{c.name.slice(0, 1)}</span>
+                <span className="grid size-11 place-items-center rounded-full bg-ink-900 font-bold text-white">{c.name.slice(0, 1)}</span>
                 <span className="flex-1 text-[17px] font-medium">{c.name}</span>
               </button>
             ))}
@@ -140,12 +148,12 @@ function Verify({ code, onToken }: { code: string; onToken: (t: string) => void 
               className="absolute inset-0 opacity-0" aria-label={t('enter_code')} />
             <div className="flex justify-center gap-3" dir="ltr">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className={cx('grid h-16 w-14 place-items-center rounded-2xl bg-white text-[28px] font-semibold shadow-sm ring-1 num', otp.length === i ? 'ring-2 ring-copper-500' : 'ring-ink-200')}>{otp[i] || ''}</div>
+                <div key={i} className={cx('grid h-16 w-14 place-items-center rounded-2xl bg-ink-50 text-[28px] font-semibold num', otp.length === i && 'ring-2 ring-ink-900')}>{otp[i] || ''}</div>
               ))}
             </div>
           </div>
-          {busy && <div className="mt-4 flex justify-center text-copper-600"><Spinner /></div>}
-          {demo && <button onClick={() => { setOtp(demo); verify(demo) }} className="press mx-auto mt-5 flex items-center gap-2 rounded-full bg-blush-100 px-4 py-2 text-[13px] text-copper-800">{t('demo_code')}: <b className="num tracking-widest" dir="ltr">{demo}</b></button>}
+          {busy && <div className="mt-4 flex justify-center text-ink-900"><Spinner /></div>}
+          {demo && <button onClick={() => { setOtp(demo); verify(demo) }} className="press mx-auto mt-5 flex items-center gap-2 rounded-full bg-ink-50 px-4 py-2 text-[13px] text-ink-700">{t('demo_code')}: <b className="num tracking-widest" dir="ltr">{demo}</b></button>}
         </div>
       )}
     </div>

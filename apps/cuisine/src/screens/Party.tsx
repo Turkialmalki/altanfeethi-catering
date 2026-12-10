@@ -31,64 +31,60 @@ export default function Party({ token, me, companions, initial, onDone }: { toke
   const rel = (r?: string | null) => (r ? ({ spouse: ['الزوج/ة', 'Spouse'], son: ['ابن', 'Son'], daughter: ['ابنة', 'Daughter'], family: ['العائلة', 'Family'], companion: ['مرافق', 'Companion'] } as any)[r]?.[lang === 'ar' ? 0 : 1] ?? r : '')
 
   return (
-    <div className="min-h-dvh bg-cream">
-      <div className="ink-hero relative overflow-hidden px-6 pb-16 text-white safe-t">
-        <div className="arch -end-24 -top-28 size-72" />
-        <Logo dark className="h-14 w-auto pt-2" />
-        <h1 className="a-up mt-8 text-[30px] font-bold leading-tight">{t('party_title')}</h1>
-        <p className="a-up mt-2 text-[15px] leading-relaxed text-white/60" style={{ animationDelay: '.05s' }}>{t('party_sub')}</p>
-      </div>
-      <div className="relative mx-auto -mt-10 max-w-lg space-y-4 px-5 pb-36">
-        <div className="a-up grid grid-cols-2 gap-3">
+    <div className="min-h-dvh bg-white">
+      <div className="mx-auto max-w-lg px-5 pb-36 safe-t">
+        <div className="flex h-14 items-center"><Logo className="h-10 w-auto" /></div>
+        <h1 className="a-up mt-4 text-[30px] font-bold leading-tight">{t('party_title')}</h1>
+        <p className="a-up mt-1.5 text-[15px] leading-relaxed text-ink-500">{t('party_sub')}</p>
+
+        <div className="a-up mt-6 grid grid-cols-2 gap-1 rounded-2xl bg-ink-50 p-1">
           {([['me', UserRound, t('just_me')], ['party', Users, t('with_party')]] as const).map(([k, I, l]) => (
-            <button key={k} onClick={() => { haptic(); setMode(k) }} className={cx('press card relative flex flex-col items-start gap-3 p-4 text-start ring-2', mode === k ? 'ring-copper-500' : 'ring-transparent')}>
-              <span className={cx('grid size-11 place-items-center rounded-2xl', mode === k ? 'copper text-white' : 'bg-blush-100 text-copper-700')}><I className="size-5" /></span>
-              <span className="text-[16px] font-semibold">{l}</span>
-              {mode === k && <span className="absolute end-3 top-3 grid size-6 place-items-center rounded-full copper text-white"><Check className="size-3.5" /></span>}
+            <button key={k} onClick={() => { haptic(); setMode(k) }} className={cx('press flex items-center justify-center gap-2 rounded-xl py-3 text-[15px] font-semibold transition', mode === k ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500')}>
+              <I className="size-4.5" />{l}
             </button>
           ))}
         </div>
 
-        <div className="card a-up flex items-center gap-3 p-4">
+        <div className="mt-6 flex items-center gap-3 border-b border-ink-100 pb-4">
           <Avatar name={me.name} size={44} />
           <div className="min-w-0 flex-1"><div className="truncate text-[16px] font-semibold">{me.name}</div><div className="text-[12px] text-ink-500">{t('me')}</div></div>
           <TierBadge t={me.membership_type} />
         </div>
 
         {mode === 'party' && (
-          <div className="a-up space-y-4">
+          <div className="a-fade">
             {list.length > 0 && (
-              <div>
-                <div className="mb-2 px-1 text-[13px] font-semibold text-ink-500">{t('your_travellers')}</div>
-                <div className="card divide-y divide-ink-100 overflow-hidden">
+              <div className="mt-5">
+                <div className="text-[16px] font-semibold">{t('your_travellers')}</div>
+                <div className="mt-1 divide-y divide-ink-100">
                   {list.map((p) => {
                     const on = sel.includes(p.id), off = p.checked_in === false
                     return (
-                      <button key={p.id} disabled={off} onClick={() => { haptic(); setSel((s) => (on ? s.filter((x) => x !== p.id) : [...s, p.id])) }} className="press flex w-full items-center gap-3 px-4 py-3.5 text-start disabled:opacity-45">
+                      <button key={p.id} disabled={off} onClick={() => { haptic(); setSel((s) => (on ? s.filter((x) => x !== p.id) : [...s, p.id])) }} className="press flex w-full items-center gap-3 py-3.5 text-start disabled:opacity-45">
                         <Avatar name={p.name} size={42} />
                         <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-medium">{p.name}</span><span className="block text-[12px] text-ink-500">{off ? t('not_in_lounge') : rel(p.relation)}</span></span>
                         <TierBadge t={p.membership_type} />
-                        <span className={cx('grid size-7 place-items-center rounded-full border-2 transition', on ? 'border-transparent copper text-white' : 'border-ink-300')}>{on && <Check className="size-4" />}</span>
+                        <span className={cx('grid size-7 place-items-center rounded-full border-2 transition', on ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200')}>{on && <Check className="size-4" />}</span>
                       </button>
                     )
                   })}
                 </div>
               </div>
             )}
-            <div>
-              <div className="mb-2 flex items-center gap-2 px-1 text-[13px] font-semibold text-ink-500"><UserPlus className="size-4" />{t('add_by')}</div>
-              <div className="card space-y-2.5 p-3">
-                <input value={fr} onChange={(e) => setFr(e.target.value)} dir="ltr" placeholder={`${t('fr_number')} · FR-100246`} className="h-12 w-full rounded-xl bg-ink-100/60 px-4 text-[15px] outline-none focus:ring-2 focus:ring-copper-500" />
-                <input value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" inputMode="tel" placeholder={`${t('mobile')} · 05XXXXXXXX`} className="h-12 w-full rounded-xl bg-ink-100/60 px-4 text-[15px] outline-none focus:ring-2 focus:ring-copper-500" />
-                <Btn variant="ink" busy={adding} disabled={!fr.trim() && phone.replace(/\D/g, '').length < 9} onClick={add} className="h-12 rounded-xl text-[15px]"><Search className="size-4" />{t('add')}</Btn>
+            <div className="mt-6 rounded-[20px] bg-ink-50 p-4">
+              <div className="flex items-center gap-2 text-[15px] font-semibold"><UserPlus className="size-4.5" />{t('add_by')}</div>
+              <div className="mt-3 space-y-2">
+                <input value={fr} onChange={(e) => setFr(e.target.value)} dir="ltr" placeholder={`${t('fr_number')} · FR-100246`} className="h-12 w-full rounded-xl bg-white px-4 text-[15px] outline-none focus:ring-2 focus:ring-ink-900" />
+                <input value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" inputMode="tel" placeholder={`${t('mobile')} · 05XXXXXXXX`} className="h-12 w-full rounded-xl bg-white px-4 text-[15px] outline-none focus:ring-2 focus:ring-ink-900" />
+                <Btn variant="white" busy={adding} disabled={!fr.trim() && phone.replace(/\D/g, '').length < 9} onClick={add} className="h-12 text-[15px]"><Search className="size-4" />{t('add')}</Btn>
               </div>
             </div>
           </div>
         )}
       </div>
-      <div className="frost fixed inset-x-0 bottom-0 z-20 border-t border-black/5 px-5 pt-3 safe-b">
+      <div className="bar-blur fixed inset-x-0 bottom-0 z-20 border-t border-ink-100 px-5 pt-3 safe-b">
         <div className="mx-auto max-w-lg">
-          <Btn busy={busy} onClick={done} disabled={mode === 'party' && sel.length === 0}>{t('continue')}{mode === 'party' && sel.length > 0 && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[13px] num">+{sel.length}</span>}</Btn>
+          <Btn busy={busy} onClick={done} disabled={mode === 'party' && sel.length === 0}>{t('continue')}{mode === 'party' && sel.length > 0 && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[13px] num">+{sel.length}</span>}</Btn>
         </div>
       </div>
     </div>

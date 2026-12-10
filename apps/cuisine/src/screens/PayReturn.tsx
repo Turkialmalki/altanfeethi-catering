@@ -41,13 +41,13 @@ export default function PayReturn() {
   return (
     <Center>
       {err ? <>
-        <XCircle className="size-14 text-copper-400" />
+        <XCircle className="size-14 text-bad" />
         <div className="mt-4 text-[20px] font-bold">{t('pay_failed')}</div>
-        <div className="mt-1 max-w-xs text-[13px] text-white/55">{err}</div>
+        <div className="mt-1 max-w-xs text-[13px] text-ink-500">{err}</div>
         <Btn className="mt-7 w-64" onClick={() => nav(`/t/${code}?cart=1`, { replace: true })}>{t('back')}</Btn>
       </> : <>
-        <div className="grid size-20 place-items-center rounded-full glass"><Lock className="size-8 text-copper-300" /></div>
-        <div className="mt-5 flex items-center gap-2 text-[18px] font-semibold"><Spinner className="size-5 text-copper-300" />{t('paying')}</div>
+        <div className="grid size-20 place-items-center rounded-full bg-ink-50"><Lock className="size-8" /></div>
+        <div className="mt-5 flex items-center gap-2 text-[18px] font-semibold"><Spinner className="size-5" />{t('paying')}</div>
       </>}
     </Center>
   )

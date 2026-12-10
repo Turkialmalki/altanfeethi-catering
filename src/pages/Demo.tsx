@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { Smartphone, ChefHat, Coffee, Footprints, LayoutDashboard, BookOpen, Hand, Crown, QrCode, ExternalLink, Printer, Monitor, ArrowLeft, Sparkles, UtensilsCrossed, BellRing, PackageCheck, BarChart3 } from 'lucide-react'
 import { useI18n } from '../lib/i18n'
-import { Emblem, LangToggle } from '../components/common'
+import { Logo, LangToggle } from '../components/common'
 import { cx } from '../components/ui'
 
 type Screen = {
@@ -14,23 +14,25 @@ type Screen = {
 
 const SCREENS: Screen[] = [
   { key: 'guest', icon: Smartphone, accent: '#CE7A5B', device: 'phone', path: GUEST_APP + '/t/ruh-a1?guest=0555000222',
-    title: ['الضيف — طلب طعام', 'Guest — order food'], who: ['ريم العنزي · طاولة A1', 'Reem · table A1'], does: ['يفتح القائمة مباشرة بدون رمز تحقق', 'Opens the menu, no code needed'] },
+    title: ['تطبيق الضيف — كوزين', 'Guest app — Cuisine'], who: ['ريم العنزي · ضيف · طاولة A1', 'Reem · guest · table A1'], does: ['أصناف مدفوعة للضيوف + دفع HyperPay، الحساسية، العدّ التنازلي', 'Paid items for guests + HyperPay, allergies, countdown'] },
+  { key: 'member', icon: Crown, accent: '#8a6a2a', device: 'phone', path: GUEST_APP + '/t/ruh-a1?guest=0501234567',
+    title: ['العضو مع المرافقين', 'Member with companions'], who: ['سعود · GVIP · نوف وعبدالرحمن', 'Saud · GVIP · Nouf & Abdulrahman'], does: ['يطلب لكل مرافق، ترتيب التقديم، حساسية المكسرات', 'Orders per companion, serving order, nut allergy'] },
+  { key: 'royal', icon: Crown, accent: '#1C252C', device: 'phone', path: GUEST_APP + '/t/ruh-a1?guest=0555000777',
+    title: ['عضو ملكي', 'Royal member'], who: ['فيصل الشمري · FR-300001', 'Faisal · FR-300001'], does: ['كل الأصناف ضيافة عدا ما يُدفع من الجميع', 'All complimentary except items paid by everyone'] },
   { key: 'guest-call', icon: Hand, accent: '#A25436', device: 'phone', path: GUEST_APP + '/t/ruh-a1?guest=0555000555&call=1',
     title: ['الضيف — نداء النادل', 'Guest — call the waiter'], who: ['هند الدوسري · طاولة A1', 'Hind · table A1'], does: ['يرسل نداء نادل فور الفتح', 'Sends a waiter call as it opens'] },
-  { key: 'member', icon: Crown, accent: '#8a6a2a', device: 'phone', path: GUEST_APP + '/t/ruh-a1?guest=0555000777',
-    title: ['العضو — تطبيق التنفيذي', 'Member — ALTANFEETHI app'], who: ['سعود · FR-100245', 'Saud · FR-100245'], does: ['دخول العضو بدون رمز', 'Member sign-in, no code'] },
   { key: 'waiter', icon: Footprints, accent: '#1C252C', device: 'phone', path: '/login?as=waiter2&next=/app/waiter',
-    title: ['النادل', 'Waiter'], who: ['سارة · كل مناطق الرياض', 'Sara · all Riyadh zones'], does: ['النداءات، الطلبات الجاهزة، أخذ الطلب', 'Calls, Ready orders, taking orders'] },
+    title: ['النادل', 'Waiter'], who: ['سارة · كل مناطق الرياض', 'Sara · all Riyadh zones'], does: ['بحث الضيف بـ FR/الجوال، أطباق الترحيب، التفضيلات، تحصيل الدفع', 'Find guest by FR/mobile, welcome dishes, preferences, take payment'] },
   { key: 'kitchen', icon: ChefHat, accent: '#3E9A72', device: 'screen', path: '/login?as=chef&next=/kds',
-    title: ['شاشة المطبخ', 'Kitchen screen'], who: ['خالد · الرياض', 'Khalid · Riyadh'], does: ['قبول خلال 3 دقائق، تحضير، جاهز', 'Accept in 3 min, prepare, Ready'] },
+    title: ['شاشة المطبخ', 'Kitchen screen'], who: ['خالد · الرياض', 'Khalid · Riyadh'], does: ['ترتيب التقديم ومجموعات الأطباق، قبول خلال 3 دقائق', 'Serving order and courses, accept within 3 min'] },
   { key: 'bar', icon: Coffee, accent: '#7A5BCE', device: 'screen', path: '/login?as=bar&next=/bar',
-    title: ['شاشة البار', 'Bar screen'], who: ['بدر · باريستا', 'Badr · barista'], does: ['المشروبات فقط', 'Drinks only'] },
-  { key: 'admin', icon: LayoutDashboard, accent: '#A25436', device: 'screen', path: '/login?as=manager&next=/admin',
-    title: ['مدير التموين — اللوحة', 'Catering admin — dashboard'], who: ['نورة · الرياض', 'Noura · Riyadh'], does: ['الأداء، التصعيدات، الصلاحية', 'Performance, escalations, expiry'] },
+    title: ['شاشة البار', 'Bar screen'], who: ['بدر · باريستا', 'Badr · barista'], does: ['المشروبات فقط، مع ترتيب التقديم', 'Drinks only, with serving order'] },
   { key: 'caterer', icon: BookOpen, accent: '#5b6b78', device: 'screen', path: '/login?as=caterer&next=/admin/menu',
-    title: ['المكتب الخلفي للمتعهد', 'Caterer back office'], who: ['لمى', 'Lama'], does: ['المطبخ/البار، مدة التحضير، المخزون', 'Kitchen/bar, prep times, stock'] },
+    title: ['المكتب الخلفي — القائمة', 'Back office — menu'], who: ['لمى', 'Lama'], does: ['صنف مدفوع: السعر وفئات العضوية، صنف مميّز', 'Paid item: price and membership types, focus item'] },
+  { key: 'admin', icon: LayoutDashboard, accent: '#A25436', device: 'screen', path: '/login?as=manager&next=/admin',
+    title: ['مدير التموين — اللوحة', 'Catering admin — dashboard'], who: ['نورة · الرياض', 'Noura · Riyadh'], does: ['الأداء، التصعيدات (ورسائل SMS للمدير)، الصلاحية', 'Performance, escalations (SMS to the manager), expiry'] },
   { key: 'cards', icon: Printer, accent: '#5b6b78', device: 'screen', path: '/login?as=manager&next=/print/tables',
-    title: ['بطاقات QR للطاولات', 'Table QR cards'], who: ['للطباعة', 'Printable'], does: ['امسح بطاقة لتفتح صفحة الطاولة', 'Scan a card to open its table'] },
+    title: ['بطاقات QR للطاولات', 'Table QR cards'], who: ['للطباعة', 'Printable'], does: ['كل بطاقة تفتح تطبيق كوزين على طاولتها', 'Each card opens the Cuisine app at its table'] },
 ]
 
 const STORY: { icon: typeof Hand; t: [string, string] }[] = [
@@ -54,7 +56,7 @@ export default function Demo() {
     <div className="min-h-dvh bg-[#f4f1ee]">
       <header className="hero-dark relative overflow-hidden px-5 pb-10 pt-[max(env(safe-area-inset-top),1.25rem)] text-white md:px-10">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <div className="flex items-center gap-2"><Emblem className="h-8" /><span className="text-[15px] font-semibold">{L ? 'Altanfeethi' : 'التنفيذي'}</span></div>
+          <Logo className="h-12" />
           <div className="flex items-center gap-2"><Link to="/login" className="glass rounded-full px-3 py-1.5 text-[12px]">{L ? 'Sign-in page' : 'صفحة الدخول'}</Link><LangToggle dark /></div>
         </div>
         <div className="relative z-10 mx-auto mt-8 max-w-6xl">

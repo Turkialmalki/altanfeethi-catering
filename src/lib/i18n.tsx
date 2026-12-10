@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 export type Lang = 'ar' | 'en'
 
 const dict = {
-  app_name: ['التنفيذي', 'Altanfeethi'],
+  app_name: ['التنفيذي كوزين', 'ALTANFEETHI Cuisine'],
   app_tag: ['منظومة الضيافة والتموين', 'Hospitality & Catering Suite'],
   // auth
   sign_in: ['تسجيل الدخول', 'Sign in'], sign_out: ['تسجيل الخروج', 'Sign out'], sign_up: ['إنشاء حساب', 'Create account'],

@@ -9,55 +9,62 @@
 @import "@fontsource/readex-pro/latin-600.css";
 @import "@fontsource/readex-pro/latin-700.css";
 
-/* ALTANFEETHI brand: charcoal #1C252C, copper #CE7A5B → #A25436, blush #F5EAE7 (altanfeethi.com.sa).
-   URW Geometric Arabic is the brand face; Readex Pro stands in until the font files are licensed for the web. */
+/* ALTANFEETHI Cuisine — a white, photo-led menu (qlub-style) in the altanfeethi.com.sa palette.
+   Navy is the ink and the primary action; copper marks what is special (chef's picks, prices, the live order);
+   blush is only a soft fill. URW Geometric Arabic is the brand face; Readex Pro stands in on the web. */
 @theme {
   --font-sans: "URW Geometric Arabic", "Readex Pro", -apple-system, system-ui, sans-serif;
-  --color-ink-950: #10161b; --color-ink-900: #1c252c; --color-ink-800: #293138; --color-ink-700: #364049; --color-ink-600: #4b5660;
-  --color-ink-500: #6b7680; --color-ink-400: #949ca3; --color-ink-300: #c1c6ca; --color-ink-200: #e1e3e5; --color-ink-100: #eff0f1;
+  --color-ink-950: #121a20; --color-ink-900: #1c252c; --color-ink-800: #273038; --color-ink-700: #3a444d; --color-ink-600: #505b64;
+  --color-ink-500: #6b7680; --color-ink-400: #8a949b; --color-ink-300: #b9c0c5; --color-ink-200: #dde1e4; --color-ink-100: #eceef0; --color-ink-50: #f5f6f7;
   --color-copper-800: #813a1f; --color-copper-700: #a25436; --color-copper-600: #b8663f; --color-copper-500: #ce7a5b;
-  --color-copper-400: #d99478; --color-copper-300: #e5b29d; --color-copper-200: #efd0c3;
-  --color-blush-50: #fbf7f5; --color-blush-100: #f5eae7; --color-blush-200: #ead6ce;
-  --color-cream: #f6f2ee;
-  --color-ok: #2f7d5b; --color-ok-soft: #e1f1e9; --color-warn: #b7791f; --color-warn-soft: #fbefd9; --color-bad: #c0392b; --color-bad-soft: #fbe4e1;
+  --color-copper-400: #d99478; --color-copper-300: #e5b29d; --color-copper-200: #efd0c3; --color-copper-100: #f7e6df;
+  --color-blush-50: #fbf6f4; --color-blush-100: #f5eae7; --color-blush-200: #ead6ce;
+  --color-cream: #ffffff;
+  --color-ok: #1f7a54; --color-ok-soft: #e3f3eb; --color-warn: #a86412; --color-warn-soft: #fdf0dc; --color-bad: #c23a2c; --color-bad-soft: #fde7e4;
 }
 
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-body { font-family: var(--font-sans); background: var(--color-cream); color: var(--color-ink-900); overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
+body { font-family: var(--font-sans); background: #fff; color: var(--color-ink-900); overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
 input, textarea, button { font: inherit; }
 ::selection { background: var(--color-copper-200); }
+:focus-visible { outline: 2px solid var(--color-copper-500); outline-offset: 2px; }
 .num { font-variant-numeric: tabular-nums; }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 .safe-b { padding-bottom: max(env(safe-area-inset-bottom), 14px); }
-.safe-t { padding-top: max(env(safe-area-inset-top), 12px); }
+.safe-t { padding-top: max(env(safe-area-inset-top), 10px); }
 
-.copper { background: linear-gradient(135deg, #d78a6b 0%, #ce7a5b 35%, #a25436 100%); }
-.copper-text { background: linear-gradient(135deg, #e5b29d, #ce7a5b 45%, #a25436); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.ink-hero { background: radial-gradient(130% 90% at 85% -10%, #3b2a24 0%, transparent 55%), radial-gradient(120% 80% at 0% 0%, #2a3540 0%, #1c252c 55%, #12181d 100%); }
-.glass { background: rgb(255 255 255 / .08); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); border: 1px solid rgb(255 255 255 / .1); }
-.frost { background: rgb(246 242 238 / .78); backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%); }
-.card { background: #fff; border-radius: 22px; box-shadow: 0 1px 2px rgb(28 37 44 / .05), 0 8px 24px rgb(28 37 44 / .05); }
-.press { transition: transform .18s cubic-bezier(.2,.8,.2,1), opacity .18s; }
-.press:active { transform: scale(.965); opacity: .9; }
-.arch { position: absolute; border: 1px solid rgb(206 122 91 / .22); border-radius: 9999px; pointer-events: none; }
+.copper { background: #ce7a5b; }
+.hair { box-shadow: inset 0 0 0 1px var(--color-ink-100); }
+.float { box-shadow: 0 10px 30px rgb(28 37 44 / .22), 0 2px 6px rgb(28 37 44 / .12); }
+.press { transition: transform .16s cubic-bezier(.2,.8,.2,1), opacity .16s; }
+.press:active { transform: scale(.97); opacity: .92; }
+.bar-blur { background: rgb(255 255 255 / .86); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); }
 
-@keyframes up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+/* The live order is a boarding pass: the one dark, memorable element on a white page. */
+.pass { background: var(--color-ink-900); color: #fff; border-radius: 22px; position: relative; overflow: hidden; }
+.pass-tear { position: relative; height: 0; border-top: 2px dashed rgb(255 255 255 / .16); margin: 0 18px; }
+.pass-tear::before, .pass-tear::after { content: ""; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 9999px; background: var(--notch, #fff); }
+.pass-tear::before { inset-inline-start: -30px; } .pass-tear::after { inset-inline-end: -30px; }
+
+@keyframes up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pop { 0% { opacity: 0; transform: scale(.94); } 60% { opacity: 1; transform: scale(1.015); } 100% { transform: scale(1); } }
+@keyframes pop { 0% { opacity: 0; transform: scale(.96); } 100% { opacity: 1; transform: none; } }
 @keyframes sheet { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
-@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgb(206 122 91 / .0), 0 12px 30px rgb(162 84 54 / .25); } 50% { box-shadow: 0 0 0 6px rgb(206 122 91 / .12), 0 12px 30px rgb(162 84 54 / .35); } }
-@keyframes ring { 0% { transform: scale(.75); opacity: .9; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes ring { 0% { transform: scale(.8); opacity: .8; } 100% { transform: scale(1.8); opacity: 0; } }
 @keyframes wiggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
-@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
-@keyframes steam { 0% { transform: translateY(0) scaleX(1); opacity: 0; } 30% { opacity: .7; } 100% { transform: translateY(-16px) scaleX(1.4); opacity: 0; } }
-.a-up { animation: up .5s cubic-bezier(.2,.8,.2,1) both; }
-.a-fade { animation: fade .35s ease both; }
-.a-pop { animation: pop .45s cubic-bezier(.2,.9,.3,1.2) both; }
-.a-sheet { animation: sheet .42s cubic-bezier(.2,.9,.25,1) both; }
-.a-glow { animation: glow 2.6s ease-in-out infinite; }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.2); } 100% { transform: scale(1); } }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes stamp { 0% { opacity: 0; transform: scale(1.6) rotate(-14deg); } 70% { opacity: 1; transform: scale(.94) rotate(-8deg); } 100% { transform: scale(1) rotate(-8deg); } }
+.a-up { animation: up .45s cubic-bezier(.2,.8,.2,1) both; }
+.a-fade { animation: fade .3s ease both; }
+.a-pop { animation: pop .3s cubic-bezier(.2,.9,.3,1) both; }
+.a-sheet { animation: sheet .38s cubic-bezier(.2,.9,.25,1) both; }
 .a-ring { animation: ring 1.8s cubic-bezier(.2,.7,.3,1) infinite; }
 .a-wiggle { animation: wiggle 1s ease-in-out infinite; transform-origin: 50% 15%; }
-.a-bump { animation: bump .4s ease; }
-.skel { background: linear-gradient(90deg, #ece7e2 0px, #f6f2ee 120px, #ece7e2 240px); background-size: 800px 100%; animation: shimmer 1.2s linear infinite; }
+.a-bump { animation: bump .35s ease; }
+.a-blink { animation: blink 1.4s ease-in-out infinite; }
+.a-stamp { animation: stamp .55s cubic-bezier(.2,.9,.3,1.2) both; }
+.skel { background: linear-gradient(90deg, #eef0f2 0px, #f7f8f9 120px, #eef0f2 240px); background-size: 800px 100%; animation: shimmer 1.2s linear infinite; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; } }
+.pass-tear.light { border-top-color: var(--color-ink-200); }
