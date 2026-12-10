@@ -82,3 +82,5 @@ input, textarea, button { font: inherit; }
 .hp .wpwl-button-pay:hover, .hp .wpwl-button-pay:focus { background: var(--color-ink-800); }
 .hp .wpwl-brand-card { display: none; }
 .hp .wpwl-wrapper-brand { width: 100%; }
+.hp .wpwl-label, .hp .wpwl-wrapper { display: block; width: 100%; float: none; text-align: start; }
+.hp .wpwl-group-brand { display: none; }

@@ -24,6 +24,7 @@ function OrderCard({ o, token, table, refresh }: { o: Order; token: string; tabl
   const courses = [...new Set(o.items.map((i) => i.course ?? 2))].sort()
   const name = (i: Order['items'][number]) => (lang === 'ar' ? i.name_ar : i.name_en)
   const live = !done && o.status !== 'cancelled'
+  const many = new Set(o.items.map((i) => i.for)).size > 1
 
   return (
     <div className="a-up">
@@ -45,7 +46,7 @@ function OrderCard({ o, token, table, refresh }: { o: Order; token: string; tabl
             {o.items.filter((i) => (i.course ?? 2) === c).map((i, k) => (
               <div key={k} className="flex items-center gap-3 py-1.5 text-[14px]">
                 <span className="w-6 text-[13px] font-semibold text-ink-400 num">{i.qty}×</span>
-                <span className="flex-1">{name(i)}{i.for && <span className="text-ink-400"> — {i.for}</span>}</span>
+                <span className="flex-1">{name(i)}{many && i.for && <span className="text-ink-400"> — {i.for}</span>}</span>
                 {i.status === 'ready' || i.status === 'served' ? <CheckCircle2 className="size-4 text-ok" /> : i.status === 'preparing' ? <Clock className="a-blink size-4 text-copper-500" /> : null}
               </div>
             ))}
