@@ -7,7 +7,7 @@ import { supabase, errKey } from '../lib/supabase'
 import { useI18n } from '../lib/i18n'
 import { useAuth, homeFor, type Role } from '../lib/auth'
 import { PORTALS, DEMO_ACCOUNTS, MEMBER_DEMO, portalForRole } from '../lib/portals'
-import { LangToggle, Logo, Emblem } from '../components/common'
+import { LangToggle, Logo, Emblem, AnimatedLogo } from '../components/common'
 import { cx } from '../components/ui'
 
 export const DEMO_PASSWORD = 'Demo@2026'
@@ -77,7 +77,8 @@ export default function Login() {
     <div className="min-h-dvh bg-ink-950 lg:grid lg:grid-cols-[1.1fr_1fr] lg:items-start">
       {/* brand side */}
       <aside className="hero-dark relative hidden overflow-hidden p-12 text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
-        <div className="flex items-center justify-between"><Logo className="h-14" /><LangToggle dark /></div>
+        <div className="flex items-center justify-between"><span /><LangToggle dark /></div>
+        <AnimatedLogo className="mt-6 w-40" />
         <div className="relative z-10 my-auto max-w-xl">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full glass px-3 py-1 text-xs text-copper-300"><span className="size-1.5 rounded-full bg-copper-400" />{t('app_tag')}</div>
           <h1 className="text-[56px] font-bold leading-[1.1] tracking-tight">{t('login_sub')}<span className="text-copper-400">.</span></h1>

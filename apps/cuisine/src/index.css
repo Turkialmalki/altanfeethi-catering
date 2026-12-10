@@ -84,3 +84,6 @@ input, textarea, button { font: inherit; }
 .hp .wpwl-wrapper-brand { width: 100%; }
 .hp .wpwl-label, .hp .wpwl-wrapper { display: block; width: 100%; float: none; text-align: start; }
 .hp .wpwl-group-brand { display: none; }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.live-sweep { background: linear-gradient(90deg, transparent, rgb(206 122 91 / .55), transparent); animation: sweep 1.3s ease-in-out infinite; }
+[dir="rtl"] .live-sweep { animation-direction: reverse; }

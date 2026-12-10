@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, Hand, Clock, Plus, X, ChefHat, ReceiptText } from 'lucide-react'
 import { toast } from 'sonner'
+import { motion, AnimatePresence } from 'motion/react'
 import { rpc, errCode, priceFor, type Item, type Menu as M, type Person, type State } from '../lib/sb'
 import { useT } from '../lib/i18n'
 import type { Line } from '../lib/session'
 import { AllergenPill, Avatar, Money, TableChip, cx, haptic, Logo, bell } from '../ui/kit'
 import { Pass } from '../ui/Pass'
+import { CountUp, Scribble, spring } from '../ui/motion'
 
 type Props = {
   token: string; state: State; menu: M | null; people: Person[]; lines: Line[]; table: string
-  openItem: (it: Item) => void; openCart: () => void; openTracker: () => void; openProfile: () => void; refresh: () => void
+  openItem: (it: Item, origin: string) => void; openCart: () => void; openTracker: () => void; openLive: (id: string) => void; openProfile: () => void; refresh: () => void
 }
 
-export default function Menu({ token, state, menu, people, lines, table, openItem, openCart, openTracker, openProfile, refresh }: Props) {
-  const { t, pick } = useT()
+export default function Menu({ token, state, menu, people, lines, table, openItem, openCart, openTracker, openLive, openProfile, refresh }: Props) {
+  const { t, pick, lang } = useT()
   const [q, setQ] = useState('')
   const [active, setActive] = useState<string>('')
   const [calling, setCalling] = useState(false)
@@ -70,7 +72,7 @@ export default function Menu({ token, state, menu, people, lines, table, openIte
       <div className="mx-auto max-w-lg">
         {/* greeting + search */}
         <div className="px-5 pt-3">
-          <h1 className="text-[28px] font-bold leading-tight">{t(hour >= 4 && hour < 12 ? 'morning' : 'evening')}، {state.me.first_name}</h1>
+          <motion.h1 className="text-[28px] font-bold leading-tight" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>{t(hour >= 4 && hour < 12 ? 'morning' : 'evening')}، <span className="relative inline-block">{state.me.first_name}<Scribble /></span></motion.h1>
           <p className="mt-1 text-[14px] text-ink-500">{pick(state.lounge, 'name')}</p>
           <label className="mt-4 flex h-12 items-center gap-2.5 rounded-2xl bg-ink-50 px-4 focus-within:ring-2 focus-within:ring-ink-900">
             <Search className="size-[18px] text-ink-400" />
@@ -82,7 +84,7 @@ export default function Menu({ token, state, menu, people, lines, table, openIte
         {/* live orders as boarding passes + waiter call */}
         {(live.length > 0 || wr) && (
           <div className="space-y-2.5 px-4 pt-5">
-            {live.slice(0, 2).map((o) => <Pass key={o.id} o={o} table={table} compact onClick={openTracker} />)}
+            <AnimatePresence initial={false}>{live.slice(0, 2).map((o) => <motion.div key={o.id} layout initial={{ opacity: 0, scale: 0.94, y: -10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.94 }} transition={spring}><Pass o={o} table={table} compact onClick={() => openLive(o.id)} /></motion.div>)}</AnimatePresence>
             {wr && (
               <div className="a-pop flex items-center gap-3 rounded-[20px] bg-blush-100 p-3.5">
                 <span className="relative grid size-11 place-items-center rounded-full bg-copper-500 text-white"><span className="a-ring absolute inset-0 rounded-full bg-copper-500/40" /><Hand className="relative size-5" /></span>
@@ -100,7 +102,7 @@ export default function Menu({ token, state, menu, people, lines, table, openIte
               <button key={c.id} data-c={c.id} onClick={() => { haptic(); refs.current[c.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
                 className={cx('relative shrink-0 py-3.5 text-[15px] transition-colors', active === c.id ? 'font-semibold text-ink-900' : 'text-ink-400')}>
                 {pick(c, 'name')}
-                {active === c.id && <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-ink-900" />}
+                {active === c.id && <motion.span layoutId="tab" transition={spring} className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-ink-900" />}
               </button>
             ))}
           </div>
@@ -118,9 +120,9 @@ export default function Menu({ token, state, menu, people, lines, table, openIte
               {focus.map((it) => {
                 const inCart = lines.filter((l) => l.item_id === it.id).reduce((a, l) => a + l.qty, 0)
                 return (
-                  <button key={it.id} onClick={() => openItem(it)} className="press w-[62%] max-w-[240px] shrink-0 snap-start text-start">
+                  <button key={it.id} onClick={() => openItem(it, 'f')} className="press w-[62%] max-w-[240px] shrink-0 snap-start text-start">
                     <div className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-blush-100">
-                      {it.image_url && <img src={it.image_url} alt="" loading="lazy" className="size-full object-cover" />}
+                      {it.image_url && <motion.img layoutId={`f-${it.id}`} src={it.image_url} alt="" loading="lazy" className="size-full object-cover" />}
                       <span className="absolute start-2.5 top-2.5 rounded-full bg-copper-500 px-2.5 py-1 text-[11px] font-semibold text-white">{t('chef_pick')}</span>
                       <AddDot n={inCart} />
                     </div>
@@ -142,7 +144,7 @@ export default function Menu({ token, state, menu, people, lines, table, openIte
                 const inCart = lines.filter((l) => l.item_id === it.id).reduce((a, l) => a + l.qty, 0)
                 const sold = it.left != null && it.left <= 0
                 return (
-                  <button key={it.id} disabled={sold} onClick={() => openItem(it)} className="press flex w-full gap-4 py-4 text-start disabled:opacity-45">
+                  <button key={it.id} disabled={sold} onClick={() => openItem(it, 'r')} className="press flex w-full gap-4 py-4 text-start disabled:opacity-45">
                     <div className="min-w-0 flex-1">
                       {it.focus && <span className="mb-1 inline-block rounded-full bg-copper-100 px-2 py-0.5 text-[11px] font-semibold text-copper-700">{t('chef_pick')}</span>}
                       <div className="text-[16px] font-semibold leading-snug">{pick(it, 'name')}</div>
@@ -154,7 +156,7 @@ export default function Menu({ token, state, menu, people, lines, table, openIte
                       </div>
                     </div>
                     <div className="relative size-[112px] shrink-0 overflow-hidden rounded-2xl bg-blush-100">
-                      {it.image_url ? <img src={it.image_url} alt="" loading="lazy" className="size-full object-cover" /> : <ChefHat className="m-auto mt-10 size-8 text-copper-300" />}
+                      {it.image_url ? <motion.img layoutId={`r-${it.id}`} src={it.image_url} alt="" loading="lazy" className="size-full object-cover" /> : <ChefHat className="m-auto mt-10 size-8 text-copper-300" />}
                       {!sold && <AddDot n={inCart} />}
                     </div>
                   </button>
@@ -174,17 +176,21 @@ export default function Menu({ token, state, menu, people, lines, table, openIte
             {wr && <span className="a-ring absolute inset-0 rounded-full bg-copper-500/40" />}
             <Hand className={cx('relative size-[22px]', wr && 'a-wiggle')} />
           </button>
+          <AnimatePresence mode="popLayout" initial={false}>
           {count > 0 ? (
-            <button onClick={() => { haptic(); openCart() }} className="press float flex h-14 flex-1 items-center gap-3 rounded-full bg-ink-900 pe-5 ps-2 text-white">
-              <span key={count} className="a-bump grid size-10 place-items-center rounded-full bg-copper-500 text-[15px] font-bold num">{count}</span>
+            <motion.button key="bar" id="order-bar" onClick={() => { haptic(); openCart() }} className="float flex h-14 flex-1 items-center gap-3 rounded-full bg-ink-900 pe-5 ps-2 text-white"
+              initial={{ y: 90, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 90, opacity: 0 }} whileTap={{ scale: 0.97 }} transition={spring}>
+              <motion.span key={count} initial={{ scale: 1.5 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 14 }} className="grid size-10 place-items-center rounded-full bg-copper-500 text-[15px] font-bold num">{count}</motion.span>
               <span className="flex-1 text-start text-[16px] font-semibold">{t('view_order')}</span>
-              <span className="text-[15px] font-semibold">{due > 0 ? <Money v={Math.round(due * (1 + vat) * 100) / 100} /> : t('complimentary')}</span>
-            </button>
+              <span className="text-[15px] font-semibold">{due > 0 ? <><CountUp value={Math.round(due * (1 + vat) * 100) / 100} format={(n) => n.toLocaleString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-US', { maximumFractionDigits: 2 })} /><span className="ms-1 text-[.78em] font-normal opacity-70">{t('sar')}</span></> : t('complimentary')}</span>
+            </motion.button>
           ) : state.orders.length > 0 ? (
-            <button onClick={openTracker} className="press float flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-semibold">
+            <motion.button key="orders" id="order-bar" onClick={openTracker} className="float flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-semibold"
+              initial={{ y: 90, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 90, opacity: 0 }} whileTap={{ scale: 0.97 }} transition={spring}>
               <ReceiptText className="size-5" />{t('orders')}<span className="rounded-full bg-ink-900 px-2 text-[12px] text-white num">{state.orders.length}</span>
-            </button>
-          ) : <span className="flex-1" />}
+            </motion.button>
+          ) : <span key="none" id="order-bar" className="flex-1" />}
+          </AnimatePresence>
         </div>
       </div>
     </div>

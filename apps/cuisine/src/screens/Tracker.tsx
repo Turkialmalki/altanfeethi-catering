@@ -6,19 +6,19 @@ import { useT } from '../lib/i18n'
 import { Btn, Money, Sheet, cx, haptic, bell } from '../ui/kit'
 import { Pass } from '../ui/Pass'
 
-export default function Tracker({ open, onClose, orders, token, table, refresh }: { open: boolean; onClose: () => void; orders: Order[]; token: string; table: string; refresh: () => void }) {
+export default function Tracker({ open, onClose, onOpen, orders, token, table, refresh }: { open: boolean; onClose: () => void; onOpen: (id: string) => void; orders: Order[]; token: string; table: string; refresh: () => void }) {
   const { t } = useT()
   return (
     <Sheet open={open} onClose={onClose} title={t('orders')} full>
       <div className="space-y-5 px-5 pb-10 pt-1">
         {orders.length === 0 && <div className="py-24 text-center text-ink-500"><Receipt className="mx-auto mb-3 size-10 text-ink-300" />{t('no_orders')}</div>}
-        {orders.map((o) => <OrderCard key={o.id} o={o} token={token} table={table} refresh={refresh} />)}
+        {orders.map((o) => <OrderCard key={o.id} o={o} token={token} table={table} refresh={refresh} onOpen={() => onOpen(o.id)} />)}
       </div>
     </Sheet>
   )
 }
 
-function OrderCard({ o, token, table, refresh }: { o: Order; token: string; table: string; refresh: () => void }) {
+function OrderCard({ o, token, table, refresh, onOpen }: { o: Order; token: string; table: string; refresh: () => void; onOpen: () => void }) {
   const { t, lang } = useT()
   const done = ['served', 'completed'].includes(o.status)
   const courses = [...new Set(o.items.map((i) => i.course ?? 2))].sort()
@@ -28,15 +28,15 @@ function OrderCard({ o, token, table, refresh }: { o: Order; token: string; tabl
 
   return (
     <div className="a-up">
-      {live ? <Pass o={o} table={table} /> : (
-        <div className="relative overflow-hidden rounded-[22px] px-5 py-4 hair">
+      {live ? <Pass o={o} table={table} onClick={onOpen} /> : (
+        <button onClick={onOpen} className="press relative block w-full overflow-hidden rounded-[22px] px-5 py-4 text-start hair">
           <div className="text-[11px] text-ink-400">{t('order_no')}</div>
           <div className="text-[20px] font-bold tracking-wide num" dir="ltr">{o.number}</div>
           {done
             ? <span className="a-stamp absolute end-5 top-4 rounded-lg border-2 border-ok px-2.5 py-1 text-[13px] font-bold text-ok">{t('st_served')}</span>
             : <span className="absolute end-5 top-4 rounded-lg border-2 border-bad px-2.5 py-1 text-[13px] font-bold text-bad">{t('st_cancelled')}</span>}
           {o.decline_reason && <div className="mt-1 text-[13px] text-bad">{o.decline_reason}</div>}
-        </div>
+        </button>
       )}
       <div className="px-1 pt-3">
         <div className="mb-1 flex items-center gap-1.5 text-[12px] text-ink-500">{o.serving_order === 'asap' ? <Zap className="size-3.5" /> : <ListOrdered className="size-3.5" />}{t(o.serving_order === 'asap' ? 'asap' : 'sequential')}</div>

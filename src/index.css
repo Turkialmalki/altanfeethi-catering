@@ -209,3 +209,17 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .notif-pop { animation: notif-pop 1.4s ease-in-out infinite; }
 .bell-wiggle { animation: bell-shake .9s ease-in-out 2; transform-origin: 50% 15%; }
 @media (prefers-reduced-motion: reduce) { .notif-in, .notif-out, .notif-pop, .ring-wave, .ring-pulse, .bell-shake, .bell-wiggle { animation: none !important; } }
+
+/* Animated ALTANFEETHI Cuisine logo: the emblem draws itself, fills, shines; the name wipes in. */
+.anim-logo .al-draw { fill: none; stroke: #CE7A5B; stroke-width: 2.4; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: al-draw 1.5s cubic-bezier(.65,0,.35,1) forwards, al-out .5s 1.6s forwards; }
+.anim-logo .al-fill { fill: #CE7A5B; opacity: 0; animation: al-in .7s 1.05s forwards; }
+.anim-logo .al-shine { transform: translateX(-140px) skewX(-18deg); animation: al-shine 1.1s 1.7s ease-in-out forwards; }
+.anim-logo.is-loop .al-shine { animation: al-shine 1.1s 1.7s ease-in-out infinite; animation-delay: 1.7s; }
+.anim-logo .al-word { opacity: 0; animation: al-word .95s 1.25s cubic-bezier(.2,.8,.2,1) forwards; }
+.anim-logo .al-rtl { clip-path: inset(0 0 0 100%); } .anim-logo .al-ltr { clip-path: inset(0 100% 0 0); }
+@keyframes al-draw { to { stroke-dashoffset: 0; } }
+@keyframes al-out { to { opacity: 0; } }
+@keyframes al-in { to { opacity: 1; } }
+@keyframes al-shine { from { transform: translateX(-140px) skewX(-18deg); } to { transform: translateX(380px) skewX(-18deg); } }
+@keyframes al-word { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .anim-logo * { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; clip-path: none !important; } .anim-logo .al-draw { display: none; } }

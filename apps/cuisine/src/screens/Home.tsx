@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { QrCode, Sparkles, ArrowLeft, ArrowRight, Hand } from 'lucide-react'
 import { useT } from '../lib/i18n'
-import { Logo } from '../ui/kit'
+import { MotionLogo } from '../ui/motion'
 import { DEMO_GUESTS } from './Welcome'
 
 /** The app's front door: guests normally arrive by scanning their table, so this explains that and offers demo tables. */
@@ -13,7 +13,7 @@ export default function Home() {
       <div className="mx-auto flex min-h-dvh max-w-lg flex-col px-5 safe-t safe-b">
         <div className="flex justify-end pt-1"><button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="press rounded-full bg-white px-3 py-1.5 text-[13px] hair">{lang === 'ar' ? 'English' : 'العربية'}</button></div>
         <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <Logo className="a-up h-36 w-auto" />
+          <MotionLogo className="w-48" />
           <div className="a-up mt-10 grid size-20 place-items-center rounded-[24px] bg-white" style={{ animationDelay: '.08s' }}><QrCode className="size-10" /></div>
           <h1 className="a-up mt-5 text-[26px] font-bold" style={{ animationDelay: '.12s' }}>{t('scan_title')}</h1>
           <p className="a-up mt-1.5 max-w-xs text-[15px] text-ink-500" style={{ animationDelay: '.16s' }}>{t('scan_sub')}</p>

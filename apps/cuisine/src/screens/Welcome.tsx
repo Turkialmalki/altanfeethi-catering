@@ -4,7 +4,8 @@ import { toast } from 'sonner'
 import { rpc, errCode } from '../lib/sb'
 import { useT } from '../lib/i18n'
 import type { Info } from '../lib/session'
-import { Logo, Btn, Sheet, haptic, cx, Spinner } from '../ui/kit'
+import { Btn, Sheet, haptic, cx, Spinner } from '../ui/kit'
+import { MotionLogo } from '../ui/motion'
 
 export const DEMO_GUESTS = [
   { phone: '0555000222', name: 'ريم العنزي', note: ['مع أخيها محمد', 'with her brother'] },
@@ -40,9 +41,9 @@ export default function Welcome({ info, code, onToken, intent }: { info: Info; c
         </div>
 
         <div className="flex flex-1 flex-col justify-center py-6">
-          <Logo className="a-up mx-auto h-32 w-auto" />
+          <MotionLogo className="mx-auto w-44" />
           {/* the seat, as a ticket stub */}
-          <div className="a-up mt-10 overflow-hidden rounded-[22px] bg-white" style={{ animationDelay: '.08s', ['--notch' as any]: 'var(--color-ink-50)' }}>
+          <div className="a-up mt-10 overflow-hidden rounded-[22px] bg-white" style={{ animationDelay: '1.5s', ['--notch' as any]: 'var(--color-ink-50)' }}>
             <div className="grid grid-cols-[1fr_auto] gap-4 px-5 pb-4 pt-5">
               <div className="min-w-0">
                 <div className="text-[11px] text-ink-400">{t('lounge')}</div>
@@ -57,11 +58,11 @@ export default function Welcome({ info, code, onToken, intent }: { info: Info; c
             <div className="pass-tear light" />
             <div className="flex items-center gap-2 px-5 py-3.5 text-[13px] text-ink-600"><CheckCircle2 className="size-4 text-ok" />{t('seat_linked')}</div>
           </div>
-          <h1 className="a-up mt-8 text-[30px] font-bold leading-tight" style={{ animationDelay: '.14s' }}>{t('welcome')}</h1>
-          <p className="a-up mt-2 text-[16px] leading-relaxed text-ink-500" style={{ animationDelay: '.18s' }}>{t('welcome_sub')}</p>
+          <h1 className="a-up mt-8 text-[30px] font-bold leading-tight" style={{ animationDelay: '1.6s' }}>{t('welcome')}</h1>
+          <p className="a-up mt-2 text-[16px] leading-relaxed text-ink-500" style={{ animationDelay: '1.65s' }}>{t('welcome_sub')}</p>
         </div>
 
-        <div className="a-up space-y-2.5 pb-2" style={{ animationDelay: '.22s' }}>
+        <div className="a-up space-y-2.5 pb-2" style={{ animationDelay: '1.75s' }}>
           <Btn onClick={() => setOpen('order')}>{t('start')}<Fwd className="size-5 opacity-60" /></Btn>
           <Btn variant="white" onClick={() => setOpen('call')}><Hand className="size-5" />{t('call_waiter')}</Btn>
           <div className="flex items-center justify-center gap-1.5 pt-2 text-[12px] text-ink-400"><ShieldCheck className="size-4" />{t('linked_to_you')}</div>

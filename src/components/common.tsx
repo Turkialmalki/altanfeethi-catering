@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bell, BellRing, Share, Globe, Check, Utensils, Salad, Flame, Fish, CakeSlice, Coffee, ChefHat } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { MARK } from './mark'
 import { useI18n } from '../lib/i18n'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
@@ -15,6 +16,22 @@ export function Logo({ light = true, className }: { light?: boolean; className?:
   const { lang } = useI18n()
   return <img src={`/brand/cuisine-${lang === 'ar' ? 'ar' : 'en'}-${light ? 'light' : 'dark'}.png`} alt={lang === 'ar' ? 'التنفيذي كوزين' : 'ALTANFEETHI Cuisine'} className={cx('h-10 w-auto', className)} draggable={false} />
 }
+/** The emblem draws itself, fills with copper and catches a shine; then the name wipes in. `onDark` uses the light wordmark. */
+export function AnimatedLogo({ onDark = true, className, loop, markOnly }: { onDark?: boolean; className?: string; loop?: boolean; markOnly?: boolean }) {
+  const { lang } = useI18n()
+  return (
+    <div className={cx('anim-logo flex flex-col items-center', loop && 'is-loop', className)} role="img" aria-label={lang === 'ar' ? 'التنفيذي كوزين' : 'ALTANFEETHI Cuisine'}>
+      <svg viewBox={`-4 -4 ${MARK.w + 8} ${MARK.h + 8}`} className={markOnly ? 'w-full overflow-visible' : 'w-[58%] overflow-visible'}>
+        <defs><clipPath id="al-clip"><path d={MARK.d} /></clipPath><linearGradient id="al-sh" x1="0" x2="1"><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".75" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
+        <path className="al-draw" pathLength={1} d={MARK.d} />
+        <path className="al-fill" d={MARK.d} />
+        <g clipPath="url(#al-clip)"><rect className="al-shine" y={-30} height={MARK.h + 60} width={70} fill="url(#al-sh)" /></g>
+      </svg>
+      {!markOnly && <img className={cx('al-word mt-[10%] w-full', lang === 'ar' ? 'al-rtl' : 'al-ltr')} src={`/brand/cuisine-${lang === 'ar' ? 'ar' : 'en'}-${onDark ? 'light' : 'dark'}-word.png`} alt="" draggable={false} />}
+    </div>
+  )
+}
+
 export function Emblem({ className }: { className?: string }) {
   return <img src="/brand/emblem.png" alt="" className={cx('h-7 w-auto', className)} draggable={false} />
 }

@@ -38,11 +38,11 @@ export type Item = {
 }
 export type Category = { id: string; name_ar: string; name_en: string; icon: string | null; course: number }
 export type Menu = { categories: Category[]; items: Item[]; vat_rate: number }
-export type OrderItem = { name_ar: string; name_en: string; qty: number; status: string; course: number | null; for: string | null; charge: number }
+export type OrderItem = { menu_item_id: string | null; image_url: string | null; name_ar: string; name_en: string; qty: number; status: string; course: number | null; notes: string | null; for_id: string | null; for: string | null; charge: number }
 export type Order = {
   id: string; number: string; status: string; created_at: string; serving_order: 'sequential' | 'asap'; kitchen_accepted_at: string | null; ready_at: string | null
   served_at: string | null; rating: number | null; decline_reason: string | null; eta_at: string | null; total_due: number; payment_status: string
-  feedback_token: string | null; items: OrderItem[]
+  feedback_token: string | null; items: OrderItem[]; waiter: string | null; prep_min: number | null; prep_max: number | null
 }
 export type State = {
   table_id: string; code: string; lounge: { id: string; name_ar: string; name_en: string }; terminal: { name_ar: string; name_en: string }

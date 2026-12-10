@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ListOrdered, Zap, Trash2, Mail, Lock, ShieldCheck, CreditCard, ShoppingBag } from 'lucide-react'
 import { toast } from 'sonner'
+import { motion } from 'motion/react'
+import { CountUp } from '../ui/motion'
 import { rpc, fn, errCode, priceFor, type Item, type Person, type State } from '../lib/sb'
 import { useT } from '../lib/i18n'
 import type { Line } from '../lib/session'
@@ -18,7 +20,7 @@ export function orderPayload(lines: Line[], serving: string, me: string) {
 type Props = { open: boolean; onClose: () => void; code: string; token: string; state: State; items: Item[]; vat: number; people: Person[]; lines: Line[]; setLines: (l: Line[]) => void; onPlaced: (number: string) => void }
 
 export default function Cart({ open, onClose, code, token, state, items, vat, people, lines, setLines, onPlaced }: Props) {
-  const { t, pick } = useT()
+  const { t, pick, lang } = useT()
   const [serving, setServing] = useState<'sequential' | 'asap'>(state.prefs.serving_order || 'sequential')
   const [email, setEmail] = useState(state.me.email || '')
   const [busy, setBusy] = useState(false)
@@ -65,9 +67,24 @@ export default function Cart({ open, onClose, code, token, state, items, vat, pe
             <div className="rounded-[22px] p-5 hair">
               <div className="text-[13px] text-ink-500">{total > 0 ? t('amount_due') : t('your_order')}</div>
               <div className="mt-0.5 flex items-end justify-between gap-3">
-                <div className="text-[34px] font-bold leading-none">{total > 0 ? <Money v={total} /> : <span className="text-copper-700">{t('complimentary')}</span>}</div>
+                <div className="text-[34px] font-bold leading-none">{total > 0 ? <><CountUp value={total} format={(n) => n.toLocaleString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} /><span className="ms-1 text-[.5em] font-normal text-ink-500">{t('sar')}</span></> : <span className="text-copper-700">{t('complimentary')}</span>}</div>
                 <div className="pb-1 text-[13px] text-ink-500 num">{n === 1 ? t('one_item') : `${n} ${t('items')}`}</div>
               </div>
+              {total > 0 && groups.length > 1 && (
+                <div className="mt-4 space-y-2 border-t border-ink-100 pt-3.5">
+                  <div className="text-[12px] text-ink-500">{t('split')}</div>
+                  {groups.map(({ p, lines: ls }, k) => {
+                    const share = ls.reduce((a, l) => a + priceFor(byId[l.item_id] || ({} as Item), tier(l.for)) * l.qty, 0) * (1 + vat)
+                    return (
+                      <motion.div key={p.id} className="flex items-center gap-2.5" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + k * 0.06 }}>
+                        <Avatar name={p.name} size={26} />
+                        <span className="flex-1 truncate text-[14px]">{p.id === state.me.id ? t('me') : p.name.split(' ')[0]}</span>
+                        <span className="text-[14px] font-semibold">{share > 0 ? <Money v={Math.round(share * 100) / 100} /> : <span className="font-normal text-copper-700">{t('complimentary')}</span>}</span>
+                      </motion.div>
+                    )
+                  })}
+                </div>
+              )}
               <div className="mt-4 flex items-center justify-between border-t border-ink-100 pt-3.5 text-[13px]">
                 <span className="text-ink-500">{t('payment_method')}</span>
                 <span className="inline-flex items-center gap-1.5 font-semibold">{total > 0 ? <><CreditCard className="size-4" />{t('card')} · HyperPay</> : <><ShieldCheck className="size-4 text-ok" />{t('no_payment')}</>}</span>

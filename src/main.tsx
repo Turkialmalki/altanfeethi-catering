@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-
 import { Toaster } from 'sonner'
 import Demo from './pages/Demo'
 import { LiveNotifier } from './components/LiveNotifier'
+import { AnimatedLogo } from './components/common'
 import './index.css'
 import { I18nProvider, useI18n } from './lib/i18n'
 import { AuthProvider, homeFor, useAuth, type Role } from './lib/auth'
@@ -39,7 +40,7 @@ const BeoPrint = lazy(() => import('./pages/print/BeoPrint'))
 function Splash() {
   return (
     <div className="hero-dark grid h-full place-items-center">
-      <img src="/brand/emblem.png" className="h-14 animate-pulse" alt="" />
+      <AnimatedLogo loop className="w-36" />
     </div>
   )
 }
