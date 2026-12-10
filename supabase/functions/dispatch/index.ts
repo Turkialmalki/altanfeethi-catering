@@ -1,4 +1,4 @@
-// Sends one queued device notification (push_outbox) or SMS (sms_outbox).
+// Sends one queued device notification (push_outbox), SMS (sms_outbox) or email (email_outbox, through Resend).
 // Called by a database trigger right after the row is inserted, and again by a one-minute retry job.
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -89,6 +89,29 @@ async function sendSms(id: number) {
   }
 }
 
+// Email through Resend. Until RESEND_API_KEY is set (and the sending domain is verified) mails wait in the outbox.
+async function sendEmail(id: number) {
+  const { data: row } = await sb.from('email_outbox').update({ status: 'sending' }).eq('id', id).in('status', ['queued', 'waiting_domain']).select().maybeSingle()
+  if (!row) return { skipped: true }
+  const key = Deno.env.get('RESEND_API_KEY')
+  const from = Deno.env.get('EMAIL_FROM') || 'ALTANFEETHI Cuisine <cuisine@altanfeethi.com.sa>'
+  const mark = async (status: string, extra: Record<string, unknown> = {}) => {
+    await sb.from('email_outbox').update({ status, ...extra }).eq('id', id)
+    if (row.kind === 'feedback' && row.ref) await sb.from('feedback_requests').update({ status: status === 'sent' ? 'sent' : status === 'waiting_domain' ? 'waiting_domain' : 'failed', sent_at: status === 'sent' ? new Date().toISOString() : null, error: (extra as any).error ?? null, provider_id: (extra as any).provider_id ?? null }).eq('id', row.ref)
+  }
+  if (!key) { await mark('waiting_domain', { error: 'RESEND_API_KEY not set' }); return { waiting: true } }
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: [row.to_email], subject: row.subject, html: row.html, text: row.text_body || undefined }) })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) {
+    const msg = String(j?.message || `resend_${r.status}`)
+    await mark(/domain|verify/i.test(msg) ? 'waiting_domain' : 'failed', { error: msg })
+    return { error: msg }
+  }
+  await mark('sent', { provider_id: j.id, sent_at: new Date().toISOString() })
+  return { sent: j.id }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return json({ ok: true })
@@ -97,6 +120,7 @@ Deno.serve(async (req) => {
     if (table === 'init') { await ensureVapid(); return json({ public_key: VAPID_PUBLIC }) }
     if (table === 'push_outbox') return json(await sendPush(Number(id)))
     if (table === 'sms_outbox') return json(await sendSms(Number(id)))
+    if (table === 'email_outbox') return json(await sendEmail(Number(id)))
     return json({ error: 'unknown_table' }, 400)
   } catch (e) {
     return json({ error: String(e) }, 500)

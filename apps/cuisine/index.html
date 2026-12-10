@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+    <title>ALTANFEETHI Cuisine · التنفيذي كوزين</title>
+    <meta name="description" content="اطلب من مقعدك في صالة التنفيذي — Order from your seat." />
+    <meta name="theme-color" content="#1C252C" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Cuisine" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/brand/icon-192.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <meta property="og:title" content="ALTANFEETHI Cuisine" />
+    <meta property="og:image" content="/brand/icon-512.png" />
+    <style>
+      html, body { background: #1C252C; margin: 0; }
+      #splash { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(120% 80% at 50% 0%, #2a3540 0%, #1C252C 60%, #12181d 100%); z-index: 100; transition: opacity .5s ease, visibility .5s; }
+      #splash img { width: 150px; animation: rise 1.2s cubic-bezier(.2,.8,.2,1) both; }
+      #splash.gone { opacity: 0; visibility: hidden; }
+      @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="splash"><img src="/brand/cuisine-ar-light.png" alt="التنفيذي كوزين" /></div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
