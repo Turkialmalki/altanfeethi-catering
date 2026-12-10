@@ -14,7 +14,10 @@ export default function Live({ o, table, onClose, onCallWaiter, onRate, onAgain 
   return (
     <AnimatePresence>
       {o && (
-        <motion.div key="live" className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-ink-900"
+        <motion.div key="live-bg" className="fixed inset-0 z-[59] bg-ink-950/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+      )}
+      {o && (
+        <motion.div key="live" className="fixed inset-y-0 left-0 right-0 z-[60] mx-auto flex w-full max-w-lg flex-col overflow-hidden bg-ink-900 sm:inset-y-4 sm:rounded-[32px]"
           initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 300, damping: 34 }}>
           <Body o={o} table={table} onClose={onClose} onCallWaiter={onCallWaiter} onRate={onRate} onAgain={onAgain} />
         </motion.div>

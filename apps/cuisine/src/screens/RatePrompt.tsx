@@ -34,7 +34,7 @@ function Card({ o, token, onClose, onDone }: { o: Order; token: string; onClose:
   }
 
   return (
-    <motion.div className="fixed inset-0 z-[70] flex flex-col bg-white" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, y: 40 }} transition={soft}>
+    <motion.div className="fixed inset-y-0 left-0 right-0 z-[70] mx-auto flex w-full max-w-lg flex-col bg-white sm:shadow-[0_0_0_100vmax_rgb(18_26_32/.55)]" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, y: 40 }} transition={soft}>
       <div className="flex justify-end px-4 safe-t"><button onClick={onClose} className="mt-1 grid size-10 place-items-center rounded-full bg-ink-50" aria-label="close"><X className="size-5" /></button></div>
       <div className="no-scrollbar mx-auto flex w-full max-w-lg flex-1 flex-col overflow-y-auto px-6 pb-8">
         <AnimatePresence mode="wait">
